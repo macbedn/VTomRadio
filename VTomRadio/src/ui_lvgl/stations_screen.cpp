@@ -182,8 +182,8 @@ bool initialize() {
     lv_obj_set_style_bg_opa(track, LV_OPA_COVER, 0);
     lv_obj_set_clickable(track, false);
     lv_obj_remove_style_all(marker);
-    lv_obj_set_size(marker, 7, rowHeight / 2);  // (MB) 7 px zamiast 3
-    lv_obj_set_style_radius(marker, 3, 0);       // (MB) zaokrąglone rogi
+    lv_obj_set_size(marker, 11, rowHeight / 2);  // (MB) 11 px zamiast 3
+    lv_obj_set_style_radius(marker, 5, 0);       // (MB) zaokrąglone rogi
     lv_obj_set_style_bg_opa(marker, LV_OPA_COVER, 0);
     lv_obj_set_clickable(marker, false);
     return true;
@@ -210,7 +210,7 @@ void update(uint16_t selected) {
     lv_label_set_text(frame.counter(), text);
     lv_obj_align(frame.counter(), LV_ALIGN_TOP_RIGHT, -12, 8);
     int markerIndex = total > 0 ? constrain(int(selected) - 1, 0, total - 1) : 0;
-    lv_obj_set_pos(marker, dsp.width() - 15,  // (MB) środek bez zmian
+    lv_obj_set_pos(marker, dsp.width() - 17,  // (MB) środek bez zmian
                    trackTop + (total > 1 ? (trackHeight - rowHeight / 2) * markerIndex / (total - 1) : 0));
     bool moving = config.store.playlistMovingCursor;
     int first = firstStation(selected, moving);

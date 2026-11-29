@@ -13,6 +13,10 @@
 >
 > **Czym się różni od oryginału:**
 >
+> **2026-11-30**
+> - panel WWW: lista stacji ponawia pobieranie, zamiast zostawać pusta
+> - strona `/cpu`: czas pracy, przyczyna restartu, grająca stacja i kodek, licznik stall watchdoga
+>
 > **2026-11-29**
 > - optymalizacja wydajności
 > - lista stacji i menu rysują się prawie 3 razy szybciej (dwa bufory w RAM, wysyłka w tle przez DMA)

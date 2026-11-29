@@ -50,6 +50,10 @@ Supported languages: HU, PL, NL, GR, DE, CZ, SK (UA Local/namedays/namedays_UA.h
 /* Unstable display, use only if wiring is bad. Usable values ​​are 24, 26, 28, 30, 32, 36 MHz */
 // #  define LGFX_LCD_FREQ_WRITE 24000000             // original: 40000000
 // #  define LGFX_LCD_FREQ_READ  10000000             // original: 16000000
+/* (MB) Łącze do ekranu: bez tej linii 40 MHz (domyślnie u autora, działa wszędzie).
+   80 MHz: zwykły ekran zajmuje o połowę mniej procesora. Przy błędach obrazu (złe kolory,
+   kropki, śmieci) zakomentuj tę linię, wtedy wraca 40 MHz. */
+#define LGFX_LCD_FREQ_WRITE 80000000
 // #  define LGFX_TOUCH_SPI_FREQ   800000             // original: 2500000
 
 

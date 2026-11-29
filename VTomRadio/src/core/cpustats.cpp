@@ -12,6 +12,7 @@
 #    include "../ui_lvgl/ui_runtime.h"  // (MB) czas rysowania listy
 
 extern bool g_bufWarnShown; // (MB) stan "!" z display.cpp
+extern volatile int g_benchSteps; // (MB) test płynności listy
 
 namespace {
     constexpr int MAX_TASKS = 48;
@@ -183,6 +184,21 @@ namespace {
     }
 
     void handleCpu(AsyncWebServerRequest* request) {
+#    if LVGL_UI_AVAILABLE
+        // (MB) /cpu?lines=N: wysokość pasa rysowania LVGL; /cpu?bench=N: samodzielny test listy (N kroków)
+        if (request->hasParam("lines")) {
+            int n = request->getParam("lines")->value().toInt();
+            bool ok = lvgl_ui::setBandLines(n);
+            request->send(200, "text/plain; charset=utf-8", ok ? "OK\n" : "NIE (lista otwarta albo brak RAM)\n");
+            return;
+        }
+        if (request->hasParam("bench")) {
+            int n = request->getParam("bench")->value().toInt();
+            g_benchSteps = n > 0 && n < 500 ? n : 40;
+            request->send(200, "text/plain; charset=utf-8", "TEST START\n");
+            return;
+        }
+#    endif
         xSemaphoreTake(reportMutex, portMAX_DELAY);
         String r = lastReport;
         xSemaphoreGive(reportMutex);
@@ -195,12 +211,15 @@ namespace {
         }
 #    if LVGL_UI_AVAILABLE
         {  // (MB) czas rysowania listy stacji / menu
-            uint32_t frames, avgUs, maxUs;
+            uint32_t frames, avgUs, maxUs, flushUs, px, waitUs, pushUs;
             bool     dma;
-            lvgl_ui::takeRenderStats(frames, avgUs, maxUs, dma);
-            char line[160];
+            lvgl_ui::takeRenderStats(frames, avgUs, maxUs, dma, flushUs, px, waitUs, pushUs);
+            char line[256];
             snprintf(line, sizeof(line), "\nLista/menu (LVGL, %s) od ostatniego odczytu: klatek %u, sredni czas %.1f ms, najdluzej %.1f ms\n",
                      dma ? "DMA" : "bez DMA", (unsigned)frames, avgUs / 1000.0f, maxUs / 1000.0f);
+            r += line;
+            snprintf(line, sizeof(line), "  w tym wysylka: %.1f ms (czekanie na DMA: %.1f ms, start wysylki: %.1f ms), rysowanie: %.1f ms; pikseli na klatke: %u (%.0f %% ekranu)\n",
+                     flushUs / 1000.0f, waitUs / 1000.0f, pushUs / 1000.0f, (avgUs > flushUs ? avgUs - flushUs : 0) / 1000.0f, (unsigned)px, px * 100.0f / (480 * 320));
             r += line;
         }
 #    endif

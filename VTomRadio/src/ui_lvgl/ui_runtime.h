@@ -16,7 +16,8 @@ void hide();
 bool active(const lv_obj_t* view = nullptr);
 void encoderStep(int8_t delta);
 void loop();
-void takeRenderStats(uint32_t& frames, uint32_t& avgUs, uint32_t& maxUs, bool& dma);  // (MB) dla /cpu
+bool setBandLines(int lines);  // (MB) zmiana wysokości pasa rysowania (tylko przy zamkniętej liście)
+void takeRenderStats(uint32_t& frames, uint32_t& avgUs, uint32_t& maxUs, bool& dma, uint32_t& flushUs, uint32_t& px, uint32_t& waitUs, uint32_t& pushUs);  // (MB) dla /cpu
 void refresh();
 }
 #endif

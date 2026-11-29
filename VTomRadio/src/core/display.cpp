@@ -54,6 +54,7 @@ Display display;
 #endif
 
 QueueHandle_t displayQueue;
+extern volatile int g_benchSteps;  // (MB) test płynności listy, definicja niżej
 
 static void purgeQueuedRequestType(displayRequestType_e type) {
     if (displayQueue == NULL) { return; }
@@ -639,6 +640,26 @@ void Display::loop() {
         return;
     }
 #    if LVGL_UI_AVAILABLE
+    // (MB) Test płynności listy ze strony /cpu?bench=N: otwiera listę, przewija N pozycji co 100 ms, zamyka.
+    {
+        static uint32_t benchLast = 0;
+        if (g_benchSteps > 0 && millis() - benchLast >= 100) {
+            benchLast = millis();
+            if (_mode == PLAYER) {
+                putRequest(NEWMODE, STATIONS);
+            } else if (_mode == STATIONS) {
+                uint16_t cs = config.playlistLength();
+                if (cs) {
+                    currentPlItem = currentPlItem >= cs ? 1 : currentPlItem + 1;
+                    putRequest(DRAWPLAYLIST, currentPlItem);
+                    config.screensaverTicks = 0;
+                }
+                if (--g_benchSteps == 0) putRequest(NEWMODE, PLAYER);
+            } else {
+                g_benchSteps = 0;
+            }
+        }
+    }
     if (lvgl_ui::active()) lvgl_ui::loop();
 #        if LVGL_BT_UI_AVAILABLE
     if (_mode == BTDEVICES) btdevices_ui::tick();
@@ -901,6 +922,7 @@ void Display::moveInputSelect(int delta) {
 #    ifndef BUFWARN_MIN_BYTES
 #        define BUFWARN_MIN_BYTES 24000
 #    endif
+volatile int g_benchSteps = 0;  // (MB) test płynności listy (strona /cpu?bench=N)
 bool g_bufWarnShown = false; // (MB) stan "!" do podgladu na stronie /cpu
 void Display::_bufWarning() {
     if (!_bufwarn) { return; }

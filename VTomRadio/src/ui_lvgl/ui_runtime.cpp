@@ -31,28 +31,25 @@ uint32_t pointerLastTouch = 0;
 lv_point_t pointerLastPoint = {};
 
 // (MB) Pomiar rysowania (strona /cpu): liczony od ostatniego odczytu.
-volatile uint32_t statFrames = 0, statRenderUs = 0, statRenderMaxUs = 0, statFlushes = 0;
+volatile uint32_t statFrames = 0, statRenderUs = 0, statRenderMaxUs = 0, statFlushes = 0, statFlushUs = 0, statPx = 0, statWaitUs = 0, statPushUs = 0;
 bool dmaBuffers = false;  // (MB) dwa bufory w RAM wewnętrznym + wysyłka DMA
 
 void flush(lv_display_t* display, const lv_area_t* area, uint8_t* pixels) {
     statFlushes = statFlushes + 1;
+    const uint32_t f0 = micros();
     const int32_t w = lv_area_get_width(area), h = lv_area_get_height(area);
+    statPx = statPx + (uint32_t)(w * h);
     if (dmaBuffers) {
-        // (MB) Kolejność bajtów jak dla wyświetlacza, potem wysyłka w tle (DMA). LVGL rysuje
-        // w tym czasie następny pas do drugiego bufora. Przed użyciem magistrali czekamy na
-        // koniec poprzedniej wysyłki, więc bufor nie jest nadpisywany w trakcie.
-        uint32_t* p = reinterpret_cast<uint32_t*>(pixels);
-        const uint32_t n = (uint32_t)(w * h);
-        for (uint32_t i = 0; i < n / 2; ++i) {
-            const uint32_t v = p[i];
-            p[i] = ((v & 0x00FF00FFu) << 8) | ((v >> 8) & 0x00FF00FFu);
-        }
-        if (n & 1) {
-            uint16_t* last = reinterpret_cast<uint16_t*>(pixels) + n - 1;
-            *last = (uint16_t)((*last << 8) | (*last >> 8));
-        }
+        // (MB) LVGL rysuje od razu w kolejności bajtów wyświetlacza (RGB565_SWAPPED), więc
+        // tylko wysyłka w tle (DMA). LVGL rysuje w tym czasie następny pas do drugiego bufora.
+        // Przed użyciem magistrali czekamy na koniec poprzedniej wysyłki.
+        const uint32_t w0 = micros();
         dsp.waitDMA();
+        statWaitUs = statWaitUs + (micros() - w0);
+        const uint32_t p0 = micros();
         dsp.pushImageDMA(area->x1, area->y1, w, h, reinterpret_cast<const lgfx::swap565_t*>(pixels));
+        statPushUs = statPushUs + (micros() - p0);
+        statFlushUs = statFlushUs + (micros() - f0);
         lv_display_flush_ready(display);
         return;
     }
@@ -60,6 +57,7 @@ void flush(lv_display_t* display, const lv_area_t* area, uint8_t* pixels) {
     dsp.setSwapBytes(true);
     dsp.pushImage(area->x1, area->y1, w, h, reinterpret_cast<const uint16_t*>(pixels));
     dsp.setSwapBytes(oldSwap);
+    statFlushUs = statFlushUs + (micros() - f0);
     lv_display_flush_ready(display);
 }
 
@@ -174,8 +172,10 @@ bool initialize() {
     }
     lv_display_set_color_format(lvDisplay, LV_COLOR_FORMAT_RGB565);
 #if LVGL_DMA_LINES > 0
-    if (dmaBuffers)
+    if (dmaBuffers) {
+        lv_display_set_color_format(lvDisplay, LV_COLOR_FORMAT_RGB565_SWAPPED);  // (MB) bez przestawiania bajtów
         lv_display_set_buffers(lvDisplay, drawBuffer, drawBuffer2, dsp.width() * LVGL_DMA_LINES * sizeof(uint16_t), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    }
     else
 #endif
     lv_display_set_buffers(lvDisplay, drawBuffer, nullptr, dsp.width() * 24 * sizeof(uint16_t), LV_DISPLAY_RENDER_MODE_PARTIAL);
@@ -283,7 +283,10 @@ void loop() {
     const uint32_t t0 = micros();
     if (dmaBuffers) dsp.startWrite();  // (MB) jedna transakcja na całą klatkę: DMA w tle
     lv_timer_handler();
+    const uint32_t e0 = micros();
     if (dmaBuffers) dsp.endWrite();    // czeka na koniec ostatniej wysyłki
+    statFlushUs = statFlushUs + (micros() - e0);
+    statWaitUs = statWaitUs + (micros() - e0);
     if (statFlushes != flushesBefore) {  // (MB) coś zostało narysowane: liczymy klatkę
         const uint32_t us = micros() - t0;
         statFrames = statFrames + 1;
@@ -292,12 +295,41 @@ void loop() {
     }
 }
 
-void takeRenderStats(uint32_t& frames, uint32_t& avgUs, uint32_t& maxUs, bool& dma) {
+bool setBandLines(int lines) {
+#if LVGL_DMA_LINES > 0
+    if (!lvDisplay || active() || !dmaBuffers || lines < 4 || lines > 160) return false;
+    const size_t bytes = dsp.width() * lines * sizeof(uint16_t);
+    heap_caps_free(drawBuffer);
+    heap_caps_free(drawBuffer2);
+    drawBuffer = static_cast<uint16_t*>(heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+    drawBuffer2 = drawBuffer ? static_cast<uint16_t*>(heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)) : nullptr;
+    bool ok = drawBuffer && drawBuffer2;
+    if (!ok) {  // wracamy do domyślnej wysokości
+        if (drawBuffer) heap_caps_free(drawBuffer);
+        const size_t def = dsp.width() * LVGL_DMA_LINES * sizeof(uint16_t);
+        drawBuffer = static_cast<uint16_t*>(heap_caps_malloc(def, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+        drawBuffer2 = static_cast<uint16_t*>(heap_caps_malloc(def, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+        lv_display_set_buffers(lvDisplay, drawBuffer, drawBuffer2, def, LV_DISPLAY_RENDER_MODE_PARTIAL);
+        return false;
+    }
+    lv_display_set_buffers(lvDisplay, drawBuffer, drawBuffer2, bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    return true;
+#else
+    (void)lines;
+    return false;
+#endif
+}
+
+void takeRenderStats(uint32_t& frames, uint32_t& avgUs, uint32_t& maxUs, bool& dma, uint32_t& flushUs, uint32_t& px, uint32_t& waitUs, uint32_t& pushUs) {
     frames = statFrames;
     avgUs = frames ? statRenderUs / frames : 0;
     maxUs = statRenderMaxUs;
     dma = dmaBuffers;
-    statFrames = statRenderUs = statRenderMaxUs = 0;
+    flushUs = frames ? statFlushUs / frames : 0;
+    px = frames ? statPx / frames : 0;
+    waitUs = frames ? statWaitUs / frames : 0;
+    pushUs = frames ? statPushUs / frames : 0;
+    statFrames = statRenderUs = statRenderMaxUs = statFlushUs = statPx = statWaitUs = statPushUs = 0;
 }
 
 void refresh() {

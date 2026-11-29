@@ -7,11 +7,20 @@
 > - `main` – czysta kopia oryginału, regularnie aktualizowana
 >
 > **Mój sprzęt:** ESP32-S3 N16R8, wyświetlacz ST7796 480×320 bez dotyku, DAC PCM5102A,
-> jeden enkoder, pilot IR. Bez RTC, karty SD i DLNA.
+> jeden enkoder, pilot IR. Bez RTC, karty SD, DLNA i Bluetooth.
 >
 > **Obudowa:** mój projekt do druku 3D na Printables – [yoRadio case for 3.5" IPS](https://www.printables.com/model/1479351-yoradio-case-for-35-ips)
 >
 > **Czym się różni od oryginału:**
+>
+> **2026-11-29**
+> - lista stacji i menu rysują się prawie 3 razy szybciej (dwa bufory w RAM, wysyłka w tle przez DMA)
+> - łącze do ekranu 80 MHz (ustawienie w `myoptions.h`, bez niego 40 MHz jak u autora)
+> - enkoder na liście stacji reaguje szybciej
+> - pasek przewijania na liście stacji: grubszy, z szerszym zaokrąglonym znacznikiem
+>
+> **2026-11-28**
+> - znak „!” przy niskim buforze audio przeniesiony obok VU-metra
 >
 > **2026-11-14**
 > - animacja przy wyłączaniu (CRT Screen-Off Animation): obraz gaśnie jak w starym telewizorze kineskopowym

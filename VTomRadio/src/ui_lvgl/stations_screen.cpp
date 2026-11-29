@@ -30,6 +30,12 @@ int cacheCenter = -1;
 int cacheLength = -1;
 bool cacheNumbered = false;
 int activeRow = -1;
+// (MB) Co jest teraz w każdym wierszu. Zmieniamy tylko wiersze, które się różnią,
+// żeby LVGL nie rysował od nowa całej listy przy każdym kroku enkodera.
+String rowName[rowCount];
+bool rowSelected[rowCount] = {};
+lv_color_t rowTextColor[rowCount] = {};
+bool rowsValid = false;
 
 void selectIndex(int index) {
     int total = config.playlistLength();
@@ -193,6 +199,7 @@ bool initialize() {
 bool show(uint16_t selected) {
     if (!initialize()) return false;
     cacheCenter = -1;
+    rowsValid = false;  // (MB) po otwarciu listy (np. nowy motyw) ustawiamy wszystkie wiersze
     frame.refreshTheme();
     lv_obj_set_style_bg_color(track, lvgl_ui::color(config.theme.playlist[2]), 0);
     lv_obj_set_style_bg_color(marker, lvgl_ui::color(config.theme.playlist[2]), 0);  // (MB) kolor jak szyna (PLAYLIST_3)
@@ -227,14 +234,24 @@ void update(uint16_t selected) {
         int cacheIndex = station - cacheCenter + cacheRadius;
         if (station >= 1 && station <= total && cacheCenter >= 0 && cacheIndex >= 0 && cacheIndex < cacheSize) name = nameCache[cacheIndex];
         bool isSelected = i == selectedPos;
-        lv_obj_set_style_bg_color(rows[i], lvgl_ui::color(config.theme.plcurrentfill), 0);
-        lv_obj_set_style_bg_opa(rows[i], isSelected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         int colorIndex = rowColorIndex(i, moving) - 1;
-        lv_obj_set_style_text_color(labels[i], lvgl_ui::color(isSelected ? config.theme.plcurrent : config.theme.playlist[colorIndex]), 0);
-        if (isSelected) lv_anim_delete(labels[i], nullptr);
-        lv_label_set_text(labels[i], name.c_str());
-        lv_obj_align(labels[i], LV_ALIGN_LEFT_MID, 10, 0);
+        lv_color_t textColor = lvgl_ui::color(isSelected ? config.theme.plcurrent : config.theme.playlist[colorIndex]);
+        // (MB) Wiersz bez zmian: nic nie ustawiamy, więc LVGL go nie rysuje.
+        if (rowsValid && rowSelected[i] == isSelected && lv_color_eq(rowTextColor[i], textColor) && rowName[i] == name) continue;
+        if (!rowsValid) lv_obj_set_style_bg_color(rows[i], lvgl_ui::color(config.theme.plcurrentfill), 0);
+        if (!rowsValid || rowSelected[i] != isSelected)
+            lv_obj_set_style_bg_opa(rows[i], isSelected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        if (!rowsValid || !lv_color_eq(rowTextColor[i], textColor)) lv_obj_set_style_text_color(labels[i], textColor, 0);
+        if (!rowsValid || rowName[i] != name) {
+            if (isSelected) lv_anim_delete(labels[i], nullptr);
+            lv_label_set_text(labels[i], name.c_str());
+            lv_obj_align(labels[i], LV_ALIGN_LEFT_MID, 10, 0);
+        }
+        rowSelected[i] = isSelected;
+        rowTextColor[i] = textColor;
+        rowName[i] = name;
     }
+    rowsValid = true;
 }
 }
 #endif

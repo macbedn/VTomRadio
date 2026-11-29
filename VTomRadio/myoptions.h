@@ -137,6 +137,10 @@ Supported languages: HU, PL, NL, GR, DE, CZ, SK (UA Local/namedays/namedays_UA.h
 /*----- (MB) test plynnego przewijania: petla ekranu co 10 ms zamiast 30 ms -----*/
 #define DSP_TASK_DELAY pdMS_TO_TICKS(10)
 
+/*----- (MB) glowna petla przy graniu czeka 1 ms na polecenia zamiast krecic sie bez przerwy -----*/
+/*----- (autor: 0). Rdzen 1 dostaje wolny czas. Gdy bufor audio na /cpu spada, zakomentuj. -----*/
+#define PL_QUEUE_TICKS 1
+
 /*----- (MB) test: strona http://<IP radia>/cpu z obciazeniem rdzeni -----*/
 #define CPU_STATS
 

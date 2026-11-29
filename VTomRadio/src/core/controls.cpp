@@ -282,10 +282,8 @@ void encodersLoop(myEncoder* enc, bool first) {
     int8_t delta = enc->encoderChanged();
     if (delta == 0) { return; }
 #    if LVGL_UI_AVAILABLE
-    if (display.mode() == STATIONS && lvgl_ui::active() && (!useIndependentEncoders() || !first)) {
-        lvgl_ui::encoderStep(delta);
-        return;
-    }
+    // (MB) Lista stacji: enkoder idzie starą, bezpośrednią drogą (controlsEvent -> DRAWPLAYLIST),
+    // bez schowka LVGL odczytywanego co takt. Mniejsze opóźnienie.
     if (display.mode() == MENU && lvgl_ui::active()) {
         lvgl_ui::encoderStep(delta);
         return;

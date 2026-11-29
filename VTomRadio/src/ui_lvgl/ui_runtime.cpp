@@ -134,6 +134,9 @@ bool initialize() {
     lv_display_set_color_format(lvDisplay, LV_COLOR_FORMAT_RGB565);
     lv_display_set_buffers(lvDisplay, drawBuffer, nullptr, dsp.width() * 24 * sizeof(uint16_t), LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(lvDisplay, flush);
+#ifdef LVGL_UI_PERIOD_MS
+    lv_timer_set_period(lv_display_get_refr_timer(lvDisplay), LVGL_UI_PERIOD_MS);  // (MB) krótszy takt rysowania
+#endif
     screen = lv_screen_active();
     lv_obj_remove_style_all(screen);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
@@ -162,6 +165,9 @@ bool initialize() {
     lv_group_set_editing(group, true);
     lv_indev_set_type(encoder, LV_INDEV_TYPE_ENCODER);
     lv_indev_set_read_cb(encoder, readEncoder);
+#ifdef LVGL_UI_PERIOD_MS
+    lv_timer_set_period(lv_indev_get_read_timer(encoder), LVGL_UI_PERIOD_MS);  // (MB) krótszy takt odczytu enkodera (menu)
+#endif
     lv_indev_set_group(encoder, group);
     lv_indev_set_type(pointer, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(pointer, readPointer);

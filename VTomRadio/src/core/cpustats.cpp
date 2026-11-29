@@ -8,9 +8,14 @@
 #    include <freertos/FreeRTOS.h>
 #    include <freertos/task.h>
 #    include <esp_heap_caps.h>
+#    include <esp_system.h>
+#    include <esp_timer.h>
 #    include "player.h"
+#    include "config.h"
 #    include "../ui_lvgl/ui_runtime.h"  // (MB) czas rysowania listy
 
+const char* getFormat(BitrateFormat _format); // (MB) z netserver.cpp
+extern volatile uint32_t g_stallRestarts, g_stallLastUptimeS; // (MB) z timekeeper.cpp
 extern bool g_bufWarnShown; // (MB) stan "!" z display.cpp
 extern volatile int g_benchSteps; // (MB) test płynności listy
 
@@ -183,6 +188,52 @@ namespace {
         }
     }
 
+    // (MB) Czas pracy od startu i przyczyna ostatniego restartu.
+    const char* resetReasonText(esp_reset_reason_t r) {
+        switch (r) {
+            case ESP_RST_POWERON: return "wlaczenie zasilania";
+            case ESP_RST_EXT: return "przycisk RESET / pin EN";
+            case ESP_RST_SW: return "restart programowy (np. po wgraniu albo z panelu)";
+            case ESP_RST_PANIC: return "BLAD PROGRAMU (panic / wyjatek)";
+            case ESP_RST_INT_WDT: return "BLAD: watchdog przerwan";
+            case ESP_RST_TASK_WDT: return "BLAD: watchdog zadan (zawieszenie)";
+            case ESP_RST_WDT: return "BLAD: inny watchdog";
+            case ESP_RST_DEEPSLEEP: return "wybudzenie z glebokiego uspienia";
+            case ESP_RST_BROWNOUT: return "SPADEK NAPIECIA (brownout)";
+            case ESP_RST_SDIO: return "SDIO";
+            case ESP_RST_USB: return "USB";
+            case ESP_RST_JTAG: return "JTAG";
+            case ESP_RST_EFUSE: return "blad eFuse";
+            case ESP_RST_PWR_GLITCH: return "zaklocenie zasilania";
+            case ESP_RST_CPU_LOCKUP: return "BLAD: zablokowany procesor";
+            default: return "nieznana";
+        }
+    }
+
+    String uptimeLine() {
+        uint32_t s = (uint32_t)(esp_timer_get_time() / 1000000ULL);
+        esp_reset_reason_t rr = esp_reset_reason();
+        char line[200];
+        snprintf(line, sizeof(line), "Czas pracy: %u d %02u:%02u:%02u\nPrzyczyna ostatniego restartu: %s (kod %d)\n",
+                 (unsigned)(s / 86400), (unsigned)(s / 3600 % 24), (unsigned)(s / 60 % 60), (unsigned)(s % 60),
+                 resetReasonText(rr), (int)rr);
+        String out(line);
+        // (MB) co teraz gra: numer stacji, nazwa, kodek, bitrate
+        snprintf(line, sizeof(line), "Stacja: %u %.60s | %s %d kbit/s | %s\n\n", (unsigned)config.lastStation(), config.station.name,
+                 getFormat(config.configFmt), config.station.bitrate, player.isRunning() ? "gra" : "STOP");
+        out += line;
+        // (MB) zadziałania "Stream stall watchdog" (pusty bufor 12 s -> stacja od nowa)
+        if (g_stallRestarts) {
+            uint32_t ls = g_stallLastUptimeS;
+            snprintf(line, sizeof(line), "Stall watchdog: wlaczal stacje od nowa %u razy, ostatnio przy czasie pracy %u d %02u:%02u:%02u\n\n",
+                     (unsigned)g_stallRestarts, (unsigned)(ls / 86400), (unsigned)(ls / 3600 % 24), (unsigned)(ls / 60 % 60), (unsigned)(ls % 60));
+        } else {
+            snprintf(line, sizeof(line), "Stall watchdog: ani razu od startu (%s)\n\n", config.store.stallWatchdog ? "wlaczony" : "WYLACZONY");
+        }
+        out.remove(out.length() - 1);  // jedna pusta linia na końcu bloku
+        return out + line;
+    }
+
     void handleCpu(AsyncWebServerRequest* request) {
 #    if LVGL_UI_AVAILABLE
         // (MB) /cpu?lines=N: wysokość pasa rysowania LVGL; /cpu?bench=N: samodzielny test listy (N kroków)
@@ -200,7 +251,7 @@ namespace {
         }
 #    endif
         xSemaphoreTake(reportMutex, portMAX_DELAY);
-        String r = lastReport;
+        String r = uptimeLine() + lastReport;
         xSemaphoreGive(reportMutex);
         uint32_t m = bufMinSinceRead;
         bufMinSinceRead = UINT32_MAX;

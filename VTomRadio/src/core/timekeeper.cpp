@@ -19,6 +19,10 @@
 #else
 #endif
 
+// (MB) Licznik zadziałań "Stream stall watchdog" (pokazywany na stronie /cpu)
+volatile uint32_t g_stallRestarts = 0;
+volatile uint32_t g_stallLastUptimeS = 0;
+
 static uint32_t getTimeSyncIntervalMs() {
 #if RTCSUPPORTED
     uint16_t hours = config.store.timeSyncIntervalRTC;
@@ -244,6 +248,8 @@ bool TimeKeeper::loop1() { // core1 (player)
                     player.sendCommand({PR_STOP, 0});
                     player.sendCommand({PR_PLAY, config.lastStation()});
                     _stallSince = 0;
+                    g_stallRestarts = g_stallRestarts + 1;              // (MB)
+                    g_stallLastUptimeS = (uint32_t)(millis() / 1000);   // (MB)
                 }
             }
         } else {

@@ -936,18 +936,23 @@ function annotatePlaylistWithGenres(){
     }
   });
 }
-function generatePlaylist(path){
+function generatePlaylist(path, attempt){
+  attempt = attempt || 0;
   getId('playlist').innerHTML='<div id="progress"><span id="loader"></span></div>';
   var xhr = new XMLHttpRequest();
   xhr.onreadystatechange = function() {
     if (xhr.readyState == 4) {
       if (xhr.status == 200) {
         handlePlaylistData(xhr.responseText);
+      } else if (attempt < 5) {
+        // (MB) radio zajęte albo połączenie zerwane: ponów zamiast zostawiać pustą listę
+        setTimeout(function(){ generatePlaylist(path.split('?')[0]+"?"+new Date().getTime(), attempt+1); }, 2000);
       } else {
         handlePlaylistData(null);
       }
     }
   };
+  xhr.timeout = 15000;
   xhr.open("GET", path);
   xhr.send(null);
 }

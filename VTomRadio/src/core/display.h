@@ -21,6 +21,7 @@ class textBoxWidget;
 class VolumeWidget;
 class WifiWidget;
 class BtWidget;
+class BufWarnWidget;  // (MB)
 class NamedayWidget;
 
 class Display {
@@ -100,6 +101,7 @@ class Display {
     void    _updateBootSprite(int ssidIndex);
     void    _refreshThemeColors();
     void    _bufWarning();  // (MB) sygnalizator niskiego bufora audio
+    BufWarnWidget* _bufwarn = nullptr;  // (MB)
     // (MB) ekran aktualizacji z paskiem postępu
     Page*          _updPage = nullptr;
     textBoxWidget *_updTitle = nullptr, *_updWhat = nullptr, *_updPct = nullptr, *_updWarn = nullptr;

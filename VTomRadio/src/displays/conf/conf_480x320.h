@@ -59,7 +59,7 @@ const NamedayWidgetConfig namedayConf    PROGMEM = { TFT_FRAMEWDT, 180, 140, 45,
 const VolumeWidgetConfig volConf PROGMEM = {180, 288, 90, 25, 21, 2, 1, 8, 10, 14, 4, 1};
 
 // left, top, width, height, image1, image2, image3, image4
-const WifiWidgetConfig wifiConf PROGMEM = {398, 288, 72, 25, "/images/wifi_1_80x25.png", "/images/wifi_2_80x25.png", "/images/wifi_3_80x25.png", "/images/wifi_4_80x25.png"}; // (MB) od 398: za ramką kanału (290+106)
+const WifiWidgetConfig wifiConf PROGMEM = {440, 288, 30, 25, "/images/wifi_1_30x25.png", "/images/wifi_2_30x25.png", "/images/wifi_3_30x25.png", "/images/wifi_4_30x25.png"}; // (MB) miejsce jak u autora, rysowane słupki
 const BtWidgetConfig btConf     PROGMEM = {408, 288, 30, 25};
 
 //left, top, textsize, align, border, radius, fill, paddingX, paddingY, dimension
@@ -69,6 +69,12 @@ const BitrateBoxConfig bitrateConf PROGMEM = {TFT_FRAMEWDT, 145, 20, WA_CENTER, 
 #define VU_HAS_DUAL_CONF 1
 const VU_WidgetConfig vuConf PROGMEM = {37, 258, 9, 300, 7, 6, 2, 30, 11, 22, 12};              // ALAP VU: két VU egymás alatt
 const VU_WidgetConfig vuConfBidirectional PROGMEM = {45, 265, 8, 180, 7, 6, 2, 20, 9, 22, 12}; // BOOMBOX_STYLE: két VU egymás mellett
+
+/* (MB) "!" niskiego bufora audio: biały kwadrat po prawej stronie, na środku wysokości VU-metra
+   (VU: góra 258, wysokość 7+6+7 = 20, środek 268). Prawa krawędź równo z ikoną Wi-Fi (470). */
+#define BUFWARN_SIZE 18
+#define BUFWARN_LEFT (470 - BUFWARN_SIZE)
+#define BUFWARN_TOP  (268 - BUFWARN_SIZE / 2)
 
 /* (MB) USYPIANIE: animacja gaśnięcia jak w starym telewizorze kineskopowym */
 #define SLEEP_CRT_ANIM 1

@@ -242,8 +242,6 @@ void Display::_buildPager() {
 #    endif
 
     _chbox = new textBoxWidget(chBoxConf, 12, false, config.theme.ch, config.theme.ch_bg, config.theme.ch_border);
-    // (MB) "!" bufora na środku między polem numeru kanału a słupkami Wi-Fi
-    if (_wifiwidget) { _wifiwidget->setWarnLeft(chBoxConf.left + chBoxConf.width); }
     if (_chbox) { _footer->addWidget(_chbox); }
     if (_volwidget) { _footer->addWidget(_volwidget); }
     if (_ipbox) { _footer->addWidget(_ipbox); }
@@ -268,6 +266,10 @@ void Display::_buildPager() {
 #    endif
 
     if (_vuwidget) { pages[PG_PLAYER]->addWidget(_vuwidget); }
+#    ifdef BUFWARN_SIZE
+    _bufwarn = new BufWarnWidget(&dsp, BUFWARN_LEFT, BUFWARN_TOP, BUFWARN_SIZE);  // (MB) "!" bufora obok VU-metra
+    if (_bufwarn) { pages[PG_PLAYER]->addWidget(_bufwarn); }
+#    endif
     pages[PG_PLAYER]->addWidget(_clock);
     pages[PG_SCREENSAVER]->addWidget(_clock);
     pages[PG_PLAYER]->addPage(_footer);
@@ -901,7 +903,7 @@ void Display::moveInputSelect(int delta) {
 #    endif
 bool g_bufWarnShown = false; // (MB) stan "!" do podgladu na stronie /cpu
 void Display::_bufWarning() {
-    if (!_wifiwidget) { return; }
+    if (!_bufwarn) { return; }
     static bool     armed = false, shown = false;
     static uint16_t station = 0;
 
@@ -911,12 +913,12 @@ void Display::_bufWarning() {
     }
     if (!player.isRunning()) {
         // zatrzymane albo ponowne łączenie: nic nie pokazujemy, ale pamiętamy "uzbrojenie" tej stacji
-        _wifiwidget->setBufWarn(false);
+        _bufwarn->setShown(false);
         return;
     }
     const uint32_t kbps = config.station.bitrate;
     if (kbps == 0) { // bitrate jeszcze nieznany: zostawiamy stan bez zmian
-        _wifiwidget->setBufWarn(shown);
+        _bufwarn->setShown(shown);
         return;
     }
     const uint32_t bytesPerSec = kbps * 1000 / 8;
@@ -931,7 +933,7 @@ void Display::_bufWarning() {
         shown = true;
     }
     g_bufWarnShown = shown;
-    _wifiwidget->setBufWarn(shown);
+    _bufwarn->setShown(shown);
 }
 
 /* (MB) Ekran aktualizacji: napis, co jest wgrywane, pasek postępu, procenty i ostrzeżenie.

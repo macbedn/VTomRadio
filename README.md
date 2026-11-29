@@ -14,6 +14,8 @@
 > **Czym się różni od oryginału:**
 >
 > **2026-11-29**
+> - lista stacji: przy kroku enkodera rysowane są tylko zmienione wiersze (klatka 21 ms zamiast 52 ms)
+> - główna pętla nie kręci się bez przerwy: rdzeń 1 zajęty w 50% zamiast 100%
 > - lista stacji i menu rysują się prawie 3 razy szybciej (dwa bufory w RAM, wysyłka w tle przez DMA)
 > - łącze do ekranu 80 MHz (ustawienie w `myoptions.h`, bez niego 40 MHz jak u autora)
 > - enkoder na liście stacji reaguje szybciej

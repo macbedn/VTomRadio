@@ -16,6 +16,7 @@ void hide();
 bool active(const lv_obj_t* view = nullptr);
 void encoderStep(int8_t delta);
 void loop();
+void takeRenderStats(uint32_t& frames, uint32_t& avgUs, uint32_t& maxUs, bool& dma);  // (MB) dla /cpu
 void refresh();
 }
 #endif

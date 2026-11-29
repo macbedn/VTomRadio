@@ -3,6 +3,10 @@
 #include "../core/options.h"
 
 // (MB) Takt LVGL (rysowanie i odczyt enkodera) w ms; autor: 33 ms.
+// (MB) Wysokość pasa rysowania przy dwóch buforach DMA (2 x 480 x 16 x 2 B = 30 KB RAM).
+#ifndef LVGL_DMA_LINES
+#    define LVGL_DMA_LINES 16
+#endif
 #ifndef LVGL_UI_PERIOD_MS
 #    define LVGL_UI_PERIOD_MS 10
 #endif

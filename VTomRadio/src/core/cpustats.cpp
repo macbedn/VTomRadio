@@ -9,6 +9,7 @@
 #    include <freertos/task.h>
 #    include <esp_heap_caps.h>
 #    include "player.h"
+#    include "../ui_lvgl/ui_runtime.h"  // (MB) czas rysowania listy
 
 extern bool g_bufWarnShown; // (MB) stan "!" z display.cpp
 
@@ -192,6 +193,17 @@ namespace {
             snprintf(line, sizeof(line), "BUFREAD min_od_ostatniego_odczytu=%u\n", (unsigned)m);
             r += line;
         }
+#    if LVGL_UI_AVAILABLE
+        {  // (MB) czas rysowania listy stacji / menu
+            uint32_t frames, avgUs, maxUs;
+            bool     dma;
+            lvgl_ui::takeRenderStats(frames, avgUs, maxUs, dma);
+            char line[160];
+            snprintf(line, sizeof(line), "\nLista/menu (LVGL, %s) od ostatniego odczytu: klatek %u, sredni czas %.1f ms, najdluzej %.1f ms\n",
+                     dma ? "DMA" : "bez DMA", (unsigned)frames, avgUs / 1000.0f, maxUs / 1000.0f);
+            r += line;
+        }
+#    endif
         request->send(200, "text/plain; charset=utf-8", r);
     }
 } // namespace

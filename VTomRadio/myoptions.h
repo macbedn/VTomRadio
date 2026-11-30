@@ -24,7 +24,7 @@
 #define LANGUAGE PL
 
 /* -- Névnapok megjelenítése -- Display name days --
-Supported languages: HU, PL, NL, GR, DE, CZ, SK (UA Local/namedays/namedays_UA.h is not filled in.) */
+Supported languages: HU, PL, NL, GR, DE, CZ, SK, EN, MK (UA Local/namedays/namedays_UA.h is not filled in.) */
 #define NAMEDAYS_FILE PL
 
 #define USE_BUILTIN_LED false /* The RGB LED does not turn on.. */

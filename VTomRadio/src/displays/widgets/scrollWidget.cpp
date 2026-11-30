@@ -255,21 +255,18 @@ void ScrollWidget::_draw() {
             return;
         }
 
-        // (MB) Wariant B: kopiujemy okienko z gotowego paska zamiast rysować litery od nowa
+        // (MB) Wariant B: gotowy pasek z całym napisem wysyłamy prosto na ekran, przycięty do okna
+        // napisu (bez kopiowania okienka do drugiego bufora). Ekran dostaje tylko widoczną część.
         if (_prepareStrip()) {
-            const int       h = _spr->height();
-            const uint32_t  dstStride = _spr->bufferLength() / h;     // bajty na wiersz
-            const uint32_t  srcStride = _strip->bufferLength() / h;
-            const int       first = min(_width, (uint16_t)(_fullWidth - _scrollOffset)); // piksele do końca paska
-            uint8_t*        dst = (uint8_t*)_spr->getBuffer();
-            const uint8_t*  src = (const uint8_t*)_strip->getBuffer();
-            for (int y = 0; y < h; y++) {
-                uint8_t*       d = dst + y * dstStride;
-                const uint8_t* srow = src + y * srcStride;
-                memcpy(d, srow + _scrollOffset * 2, first * 2);
-                if (first < _width) memcpy(d + first * 2, srow, (_width - first) * 2); // początek napisu wjeżdża z prawej
-            }
-            _spr->pushSprite(_config.left, _config.top);
+            const int first = min(_width, (uint16_t)(_fullWidth - _scrollOffset)); // piksele do końca paska
+            int32_t cx, cy, cw, ch;
+            dsp.getClipRect(&cx, &cy, &cw, &ch);
+            dsp.startWrite();
+            dsp.setClipRect(_config.left, _config.top, _width, _spr->height());
+            _strip->pushSprite(_config.left - _scrollOffset, _config.top);
+            if (first < _width) _strip->pushSprite(_config.left + first, _config.top); // początek napisu wjeżdża z prawej
+            dsp.setClipRect(cx, cy, cw, ch);
+            dsp.endWrite();
             return;
         }
 

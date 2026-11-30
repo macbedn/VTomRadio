@@ -14,7 +14,7 @@
 > **Czym się różni od oryginału:**
 >
 > **2026-11-30**
-> - zegar bez RTC nie gubi sekund między synchronizacjami (godzina z zegara systemowego ESP32)
+> - dokładniejszy zegar bez RTC: nie gubi sekund między synchronizacjami czasu
 > - przewijane napisy (nazwa stacji, tytuł) zajmują mniej procesora
 > - panel WWW: lista stacji ponawia pobieranie, zamiast zostawać pusta
 > - strona `/cpu`: czas pracy, przyczyna restartu, grająca stacja i kodek, licznik stall watchdoga

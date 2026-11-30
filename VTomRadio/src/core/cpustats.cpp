@@ -10,6 +10,7 @@
 #    include <esp_heap_caps.h>
 #    include <esp_system.h>
 #    include <esp_timer.h>
+#    include <esp_sntp.h>
 #    include "player.h"
 #    include "config.h"
 #    include "../ui_lvgl/ui_runtime.h"  // (MB) czas rysowania listy
@@ -173,6 +174,69 @@ namespace {
         return out;
     }
 
+    // (MB) Dryf zegara wzgledem NTP. Przy kazdej synchronizacji system przestawia zegar
+    // na czas z serwera. Porownujemy czas NTP z licznikiem esp_timer (ten sam kwarc):
+    // zmiana roznicy miedzy kolejnymi synchronizacjami = ile zegar uciekl (korekta).
+    // Plus = zegar sie spoznial, minus = spieszyl.
+    portMUX_TYPE ntpMux = portMUX_INITIALIZER_UNLOCKED;
+    uint32_t     ntpSyncs = 0;
+    int64_t      ntpPrevOffUs = 0;   // czas NTP minus esp_timer przy poprzedniej synchronizacji
+    int64_t      ntpPrevMonoUs = 0;  // esp_timer przy poprzedniej synchronizacji
+    int64_t      ntpLastCorrUs = 0, ntpLastIntUs = 0;
+    int64_t      ntpMaxCorrUs = 0;   // najwieksza (co do wartosci) korekta
+    int64_t      ntpSumCorrUs = 0, ntpSumIntUs = 0;
+
+    void onTimeSync(struct timeval* tv) {
+        int64_t mono = esp_timer_get_time();
+        int64_t off = (int64_t)tv->tv_sec * 1000000LL + tv->tv_usec - mono;
+        portENTER_CRITICAL(&ntpMux);
+        if (ntpSyncs > 0) {
+            ntpLastCorrUs = off - ntpPrevOffUs;
+            ntpLastIntUs = mono - ntpPrevMonoUs;
+            int64_t a = ntpLastCorrUs < 0 ? -ntpLastCorrUs : ntpLastCorrUs;
+            int64_t m = ntpMaxCorrUs < 0 ? -ntpMaxCorrUs : ntpMaxCorrUs;
+            if (a > m) ntpMaxCorrUs = ntpLastCorrUs;
+            ntpSumCorrUs += ntpLastCorrUs;
+            ntpSumIntUs += ntpLastIntUs;
+        }
+        ntpPrevOffUs = off;
+        ntpPrevMonoUs = mono;
+        ntpSyncs++;
+        portEXIT_CRITICAL(&ntpMux);
+    }
+
+    // rejestracja od razu przy starcie programu (przed configTime i Wi-Fi), zeby nie przegapic pierwszej synchronizacji
+    struct NtpHookInit {
+        NtpHookInit() { sntp_set_time_sync_notification_cb(onTimeSync); }
+    } ntpHookInit;
+
+    String hms(int64_t us) {
+        uint32_t s = (uint32_t)(us / 1000000LL);
+        char     b[24];
+        snprintf(b, sizeof(b), "%u:%02u:%02u", (unsigned)(s / 3600), (unsigned)(s / 60 % 60), (unsigned)(s % 60));
+        return String(b);
+    }
+
+    String ntpLine() {
+        portENTER_CRITICAL(&ntpMux);
+        uint32_t syncs = ntpSyncs;
+        int64_t  prevMono = ntpPrevMonoUs, lastCorr = ntpLastCorrUs, lastInt = ntpLastIntUs;
+        int64_t  maxCorr = ntpMaxCorrUs, sumCorr = ntpSumCorrUs, sumInt = ntpSumIntUs;
+        portEXIT_CRITICAL(&ntpMux);
+
+        if (syncs == 0) return "Zegar (NTP): jeszcze bez synchronizacji\n\n";
+        String out = "Zegar (NTP): synchronizacji " + String(syncs) + ", ostatnia " + hms(esp_timer_get_time() - prevMono) + " temu\n";
+        if (syncs < 2) return out + "  korekta policzy sie przy nastepnej synchronizacji (system robi ja co ok. 3 h)\n\n";
+        char line[160];
+        snprintf(line, sizeof(line), "  ostatnia korekta: %+.0f ms po %s (%+.1f ppm); plus = zegar sie spoznial\n", lastCorr / 1000.0,
+                 hms(lastInt).c_str(), lastInt > 0 ? lastCorr * 1e6 / lastInt : 0.0);
+        out += line;
+        double ppm = sumInt > 0 ? sumCorr * 1e6 / sumInt : 0.0;
+        snprintf(line, sizeof(line), "  najwieksza korekta: %+.0f ms; srednio od startu: %+.1f ppm (ok. %+.2f s na dobe)\n\n", maxCorr / 1000.0, ppm,
+                 ppm * 86400e-6);
+        return out + line;
+    }
+
     void statsTask(void*) {
         uint32_t last = millis();
         while (true) {
@@ -251,7 +315,7 @@ namespace {
         }
 #    endif
         xSemaphoreTake(reportMutex, portMAX_DELAY);
-        String r = uptimeLine() + lastReport;
+        String r = uptimeLine() + ntpLine() + lastReport;
         xSemaphoreGive(reportMutex);
         uint32_t m = bufMinSinceRead;
         bufMinSinceRead = UINT32_MAX;

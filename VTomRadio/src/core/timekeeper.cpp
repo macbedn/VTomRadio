@@ -181,6 +181,19 @@ bool TimeKeeper::loop0() { // core0 (display)
         _last05s = currentTime;
         pm.on_ticker();
     }
+#if !RTCSUPPORTED
+    // (MB) Zegar bez RTC: odswiezamy, gdy w zegarze systemowym zmieni sie sekunda
+    // (zamiast "co ok. 1000 ms", co dawalo sumujace sie opoznienie).
+    static time_t _lastSysSec = 0;
+    const time_t  sysNow = time(nullptr);
+    if (sysNow != _lastSysSec) {
+        _lastSysSec = sysNow;
+#    if !defined(DUMMYDISPLAY) && !defined(UPCLOCK_CORE1)
+        _upClock();
+#    endif
+    }
+    (void)_last1s;
+#else
     if (currentTime - _last1s >= 1000) { // 1sec
         _last1s = currentTime;
 
@@ -191,6 +204,7 @@ bool TimeKeeper::loop0() { // core0 (display)
 #    endif
 #endif
     }
+#endif
     if (currentTime - _last2s >= 2000) { // 2sec
         _last2s = currentTime;
         _upRSSI();
@@ -334,12 +348,21 @@ void TimeKeeper::_upClock() {
         network_set_timeinfo(currentTime);
     }
 #else
-    tm currentTime{};
-    network_get_timeinfo_snapshot(&currentTime);
-    if (currentTime.tm_year > 100 || network.status == SDREADY) {
-        currentTime.tm_sec++;
-        mktime(&currentTime);
+    // (MB) Czas z zegara systemowego (kwarc, synchronizowany przez NTP)
+    // zamiast dodawania +1 s, ktore gubilo sekundy miedzy synchronizacjami.
+    tm     currentTime{};
+    time_t now = time(nullptr);
+    localtime_r(&now, &currentTime);
+    if (currentTime.tm_year > 100) {
         network_set_timeinfo(currentTime);
+    } else {
+        // Zegar systemowy jeszcze nieustawiony (brak NTP): stare zachowanie
+        network_get_timeinfo_snapshot(&currentTime);
+        if (currentTime.tm_year > 100 || network.status == SDREADY) {
+            currentTime.tm_sec++;
+            mktime(&currentTime);
+            network_set_timeinfo(currentTime);
+        }
     }
 #endif
     if (display.ready()) { display.putRequest(CLOCK); }

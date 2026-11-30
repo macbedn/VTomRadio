@@ -14,6 +14,7 @@
 > **Czym się różni od oryginału:**
 >
 > **2026-11-30**
+> - przewijane napisy (nazwa stacji, tytuł) zajmują mniej procesora
 > - panel WWW: lista stacji ponawia pobieranie, zamiast zostawać pusta
 > - strona `/cpu`: czas pracy, przyczyna restartu, grająca stacja i kodek, licznik stall watchdoga
 >

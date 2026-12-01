@@ -6,7 +6,12 @@ var signalIsBluetooth = false;
 var wifiSignal = null;
 var bluetoothSignal = null;
 var playlistTimer = null;
+var playlistRetryTimer = null;
+var playlistRequestId = 0;
 var currentSource = 'web';
+const PLAYLIST_RETRY_MAX = 5;
+const PLAYLIST_RETRY_DELAY_MS = 2000;
+const PLAYLIST_REQUEST_TIMEOUT_MS = 10000;
 const query = window.location.search;
 const params = new URLSearchParams(query);
 const yoTitle = 'VTom Radio';
@@ -1010,21 +1015,34 @@ function annotatePlaylistWithGenres(){
 }
 function generatePlaylist(path, attempt){
   attempt = attempt || 0;
-  getId('playlist').innerHTML='<div id="progress"><span id="loader"></span></div>';
+  if(playlistRetryTimer){ clearTimeout(playlistRetryTimer); playlistRetryTimer = null; }
+  const requestId = ++playlistRequestId;
+  const playlist = getId('playlist');
+  if(!playlist) return;
+  playlist.innerHTML='<div id="progress"><span id="loader"></span></div>';
   var xhr = new XMLHttpRequest();
-  xhr.onreadystatechange = function() {
-    if (xhr.readyState == 4) {
-      if (xhr.status == 200) {
-        handlePlaylistData(xhr.responseText);
-      } else if (attempt < 5) {
-        // (MB) radio zajęte albo połączenie zerwane: ponów zamiast zostawiać pustą listę
-        setTimeout(function(){ generatePlaylist(path.split('?')[0]+"?"+new Date().getTime(), attempt+1); }, 2000);
-      } else {
-        handlePlaylistData(null);
-      }
+  xhr.timeout = PLAYLIST_REQUEST_TIMEOUT_MS;
+  xhr.onloadend = function() {
+    if(requestId !== playlistRequestId) return;
+    if(xhr.status == 200 && xhr.responseText.trim() !== ''){
+      handlePlaylistData(xhr.responseText);
+      return;
     }
+    if(currentSource === 'web' && attempt < PLAYLIST_RETRY_MAX){
+      playlistRetryTimer = setTimeout(function(){
+        playlistRetryTimer = null;
+        if(currentSource !== 'web'){
+          handlePlaylistData(null);
+          return;
+        }
+        const retryUrl = new URL(path, window.location.href);
+        retryUrl.searchParams.set('_', Date.now());
+        generatePlaylist(retryUrl.toString(), attempt + 1);
+      }, PLAYLIST_RETRY_DELAY_MS);
+      return;
+    }
+    handlePlaylistData(null);
   };
-  xhr.timeout = 15000;
   xhr.open("GET", path);
   xhr.send(null);
 }

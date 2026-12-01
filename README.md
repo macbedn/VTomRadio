@@ -13,6 +13,9 @@
 >
 > **Czym się różni od oryginału:**
 >
+> **2026-12-01**
+> - radio nie zawiesza się (restart przez watchdog), gdy urwie się strumień stacji: log tylko z błędami
+>
 > **2026-11-30**
 > - dokładniejszy zegar bez RTC: nie gubi sekund między synchronizacjami czasu
 > - strona `/cpu`: dryf zegara względem NTP

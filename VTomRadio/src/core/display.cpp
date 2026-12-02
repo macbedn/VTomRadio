@@ -190,7 +190,7 @@ void Display::_bootScreen() {
     dsp.setTextSize(1);
     dsp.setTextColor(0x8410, 0x0000);
     dsp.setTextDatum(bottom_right);
-    dsp.drawString("v" FW_VERSION, dsp.width() - 4, dsp.height() - 2);
+    dsp.drawString("v" FW_VERSION, dsp.width() - 7, dsp.height() - 5);
     dsp.setFont(nullptr);
     dsp.setTextDatum(top_left);
     _bootStep = 1;

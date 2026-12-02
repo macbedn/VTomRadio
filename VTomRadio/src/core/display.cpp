@@ -444,7 +444,21 @@ void Display::_swichMode(displayMode_e newmode) {
 #    endif
     if (newmode == SLEEPING) {
         _showDialog(LANG::const_DlgSleep); // (MB) napis z pliku języka zamiast "SLEEPING"
-        delay(2000);
+        // (MB) Ściszanie: w czasie napisu (2 s) muzyka płynnie cichnie do zera, animacja idzie w ciszy.
+        // Zmienia tylko bieżącą głośność odtwarzacza, nie zapisaną (config.store.volume),
+        // więc po wybudzeniu (pełny restart) radio gra tak głośno jak przedtem.
+        {
+            const uint32_t fadeMs = 2000;
+            const uint8_t  startVol = player.getVolume();
+            const uint32_t t0 = millis();
+            uint32_t       el;
+            while ((el = millis() - t0) < fadeMs) {
+                const uint8_t v = startVol - (uint8_t)((uint32_t)startVol * el / fadeMs);
+                if (v != player.getVolume()) { player.setVolume(v); }
+                delay(20);
+            }
+            player.setVolume(0);
+        }
 #    ifdef SLEEP_CRT_ANIM
         _crtOff(); // (MB) gaśnięcie jak w kineskopie, kończy się czarnym ekranem
 #    else

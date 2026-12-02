@@ -2027,11 +2027,12 @@ void handleUpload(AsyncWebServerRequest *request, String filename, size_t index,
     if (!index) {
       int target = (request->getParam("updatetarget", true)->value() == "littlefs") ? U_LITTLEFS : U_FLASH;
       Serial.printf("Update Start: %s\n", filename.c_str());
-      player.sendCommand({PR_STOP, 0});
-      display.putRequest(UPDSTATUS, target == U_LITTLEFS ? UPD_FILESYSTEM : UPD_FIRMWARE);  // (MB) ekran aktualizacji
+      player.beginUpdate();
+      display.putRequest(UPDSTATUS, target == U_LITTLEFS ? UPD_FILESYSTEM : UPD_FIRMWARE);  // (MB) update screen
       display.putRequest(NEWMODE, UPDATING);
       if (!Update.begin(UPDATE_SIZE_UNKNOWN, target)) {
         Update.printError(Serial);
+        player.endUpdate();
         request->send(200, "text/html", updateError());
       }
     }
@@ -2041,7 +2042,7 @@ void handleUpload(AsyncWebServerRequest *request, String filename, size_t index,
         request->send(200, "text/html", updateError());
       }
     }
-    {  // (MB) postęp na ekranie radia; contentLength() to cała wysyłka, więc pod koniec bywa 99%, a 100% daje UPD_DONE
+    {  // (MB) progress on the radio screen; contentLength() is the whole upload, so near the end it may show 99%, 100% comes with UPD_DONE
       static int lastPct = -1;
       if (!index) { lastPct = -1; }
       const size_t total = request->contentLength();
@@ -2059,6 +2060,7 @@ void handleUpload(AsyncWebServerRequest *request, String filename, size_t index,
         display.putRequest(UPDSTATUS, UPD_DONE);  // (MB)
       } else {
         Update.printError(Serial);
+        player.endUpdate();
         request->send(200, "text/html", updateError());
         display.putRequest(UPDSTATUS, UPD_ERROR);  // (MB)
       }

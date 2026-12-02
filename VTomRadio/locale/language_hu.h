@@ -61,6 +61,13 @@ const char const_DlgVolume[] PROGMEM = "Hangerő";
 const char const_DlgLost[] PROGMEM = "* LESZAKADT *";
 const char const_DlgUpdate[] PROGMEM = "* FRISSÍTÉS *";
 const char   const_DlgSleep[]    PROGMEM = "SLEEPING";  // (MB) napis przy usypianiu
+const char const_UpdTitle[] PROGMEM = "FRISSÍTÉS"; // (MB) update screen
+const char const_UpdFirmware[] PROGMEM = "Firmware"; // (MB) update screen
+const char const_UpdFilesystem[] PROGMEM = "Fájlrendszer"; // (MB) update screen
+const char const_UpdWarn[] PROGMEM = "Ne kapcsold ki!"; // (MB) update screen
+const char const_UpdDone[] PROGMEM = "Kész, újraindítás..."; // (MB) update screen
+const char const_UpdError[] PROGMEM = "Frissítési hiba!"; // (MB) update screen
+const char const_UpdRetry[] PROGMEM = "Próbáld újra"; // (MB) update screen
 const char const_getWeather[] PROGMEM = "";
 const char const_waitForSD[] PROGMEM = "INDEX SD";
 

@@ -572,6 +572,10 @@ void Display::_drawNextStationNum(uint16_t num) {
 
 void Display::putRequest(displayRequestType_e type, int payload) {
     if (displayQueue == NULL) { return; }
+    if (type == UPDPROGRESS) { // (MB) z pominięciem kolejki: liczy się tylko najnowsza wartość, a pełna kolejka nie może blokować wysyłki
+        _updPctShared = payload;
+        return;
+    }
     switch (type) {
         case DRAWPLAYLIST:
         case NEWTITLE:
@@ -583,7 +587,6 @@ void Display::putRequest(displayRequestType_e type, int payload) {
         case DSPRSSI:
         case DRAWVOL:
         case DRAWINPUTSELECT:
-        case UPDPROGRESS: // (MB) liczy się tylko najnowszy postęp
             purgeQueuedRequestType(type);
             break;
         default:
@@ -672,6 +675,15 @@ void Display::loop() {
     if (_btwidget) { _btwidget->setConnected(bluetooth.connected()); }
 #    endif
     _pager->loop();
+#    ifdef UPD_SCREEN
+    if (_mode == UPDATING && _updPage) { // (MB) postęp z zadania wysyłki, odczytywany tutaj zamiast przez kolejkę
+        const int pct = _updPctShared;
+        if (pct >= 0 && pct != _updPctDrawn) {
+            _updPctDrawn = pct;
+            _updProgress(pct);
+        }
+    }
+#    endif
     requestParams_t request;
     if (xQueueReceive(displayQueue, &request, DSP_QUEUE_TICKS)) {
         bool pm_result = true;
@@ -1037,12 +1049,13 @@ void Display::_updScreen() {
         _pager->addPage(_updPage);
     }
     // teksty ustawiane przed pokazaniem strony (widżety nieaktywne nic nie rysują)
-    _updTitle->setText("AKTUALIZACJA");
-    _updWhat->setText(_updTarget == UPD_FILESYSTEM ? "System plików" : "Oprogramowanie");
+    _updTitle->setText(LANG::const_UpdTitle);
+    _updWhat->setText(_updTarget == UPD_FILESYSTEM ? LANG::const_UpdFilesystem : LANG::const_UpdFirmware);
     _updPct->setText("0%");
-    _updWarn->setText("Nie wyłączaj zasilania!");
+    _updWarn->setText(LANG::const_UpdWarn);
     _updBar->setValue(0);
     _updBar->setColors(config.theme.digit, bg); // zeruje pamięć paska, żeby rysował się od zera
+    _updPctShared = _updPctDrawn = -1;
     _pager->setPage(_updPage);
 #    endif
 }
@@ -1067,10 +1080,10 @@ void Display::_updStatus(int status) {
     if (_mode != UPDATING || !_updPage) { return; }
     if (status == UPD_DONE) {
         _updProgress(100);
-        _updWhat->setText("Gotowe, restart...");
+        _updWhat->setText(LANG::const_UpdDone);
     } else {
-        _updWhat->setText("Błąd aktualizacji!");
-        _updWarn->setText("Spróbuj wgrać jeszcze raz");
+        _updWhat->setText(LANG::const_UpdError);
+        _updWarn->setText(LANG::const_UpdRetry);
     }
 #    endif
 }

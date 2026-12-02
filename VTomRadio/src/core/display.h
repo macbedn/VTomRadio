@@ -107,6 +107,8 @@ class Display {
     textBoxWidget *_updTitle = nullptr, *_updWhat = nullptr, *_updPct = nullptr, *_updWarn = nullptr;
     SliderWidget*  _updBar = nullptr;
     uint8_t        _updTarget = UPD_FIRMWARE;
+    volatile int   _updPctShared = -1; // (MB) najnowszy postęp z zadania wysyłki; odczytywany w loop(), bez kolejki
+    int            _updPctDrawn = -1;
     void           _updScreen();
     void           _updProgress(int pct);
     void           _updStatus(int status);

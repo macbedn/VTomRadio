@@ -185,6 +185,14 @@ void Display::_bootScreen() {
     _pager->addPage(_boot);
     _pager->setPage(_boot, true);
     dsp.drawLogo(bootLogoTop);
+    // (MB) Wersja programu małym szarym napisem w prawym dolnym rogu ekranu startowego.
+    dsp.setFont(&fonts::Font2);
+    dsp.setTextSize(1);
+    dsp.setTextColor(0x8410, 0x0000);
+    dsp.setTextDatum(bottom_right);
+    dsp.drawString("v" FW_VERSION, dsp.width() - 4, dsp.height() - 2);
+    dsp.setFont(nullptr);
+    dsp.setTextDatum(top_left);
     _bootStep = 1;
 }
 

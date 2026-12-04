@@ -159,8 +159,20 @@ namespace {
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                  (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
         out += line;
+        // największy ciągły kawałek: połączenie szyfrowane (TLS) potrzebuje kawałków po ok. 16 KB
+        snprintf(line, sizeof(line), "Najwiekszy wolny blok RAM: %u B\n", (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+        out += line;
         snprintf(line, sizeof(line), "Wolna PSRAM: %u B\n", (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
         out += line;
+        out += "Zapas stosu (B):";
+        for (UBaseType_t i = 0; i < n; i++) {
+            const char* tn = tasks[i].pcTaskName;
+            if (!strcmp(tn, "async_tcp") || !strcmp(tn, "PeriodicTask") || !strcmp(tn, "loopTask") || !strcmp(tn, "DspTask")) {
+                snprintf(line, sizeof(line), " %s=%u", tn, (unsigned)tasks[i].usStackHighWaterMark);
+                out += line;
+            }
+        }
+        out += "\n";
 
         // zapamietaj stan do nastepnego odswiezenia
         prevCount = 0;

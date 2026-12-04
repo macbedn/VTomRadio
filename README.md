@@ -13,6 +13,11 @@
 >
 > **Czym się różni od oryginału:**
 >
+> **2026-12-04**
+> - bufory TLS (stacje https) w PSRAM zamiast w pamięci wewnętrznej: stacje https działają stabilniej
+> - stos zadania dźwięku 6144 B zamiast 3500 B: przy stacjach AAC/HLS nie grozi przepełnienie i restart
+> - pilot: przycisk MUTE, przy wyciszeniu przekreślony głośnik u dołu ekranu
+>
 > **2026-12-01**
 > - radio nie zawiesza się (restart przez watchdog), gdy urwie się strumień stacji: log tylko z błędami
 >

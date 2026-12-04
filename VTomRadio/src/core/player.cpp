@@ -644,7 +644,24 @@ void Player::_loadVol() {
 void Player::setVol(uint8_t volume) {
   _volTicks = millis();
   _volTimer = true;
+  _muteVol = 0; // (MB) zwykla zmiana glosnosci konczy wyciszenie
   player.sendCommand({PR_VOL, volume});
+}
+
+// (MB) Wyciszenie z pilota: pierwsze nacisniecie scisza do 0, drugie przywraca.
+// Wyciszone 0 nie trafia do EEPROM, wiec po wylaczeniu radio wstaje z normalna glosnoscia.
+void Player::toggleMute() {
+  if (_muteVol > 0 && config.store.volume == 0) {
+    setVol(_muteVol); // zeruje _muteVol
+    return;
+  }
+  if (config.store.volume == 0) return;
+  if (_volTimer) { // zapisz czekajaca zmiane glosnosci, zanim scisze do 0
+    _volTimer = false;
+    config.saveVolume();
+  }
+  _muteVol = config.store.volume;
+  player.sendCommand({PR_VOL, 0});
 }
 
 // A WEB UI a hangszínt -16 - +16 között adja, de az Audio osztály setTone()

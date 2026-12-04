@@ -13,6 +13,11 @@
 >
 > **Czym się różni od oryginału:**
 >
+> **2026-12-05**
+> - logo stacji na ekranie (64×64, między kodekiem a zegarem): radio samo szuka logo grającej stacji
+> - na stałe w pamięci tylko logo 20 najczęściej słuchanych stacji, reszta pobierana przy słuchaniu
+> - panel WWW `/logos.html`: własne logo, usuwanie, ponowne szukanie
+>
 > **2026-12-04**
 > - bufory TLS (stacje https) w PSRAM zamiast w pamięci wewnętrznej: stacje https działają stabilniej
 > - stos zadania dźwięku 6144 B zamiast 3500 B: przy stacjach AAC/HLS nie grozi przepełnienie i restart

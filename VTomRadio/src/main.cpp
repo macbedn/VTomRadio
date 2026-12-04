@@ -35,6 +35,17 @@
 
 extern __attribute__((weak)) void radio_on_setup();
 
+// (MB) Połączenia szyfrowane (https, TLS) biorą pamięć z PSRAM zamiast z małej RAM wewnętrznej.
+// Jedno połączenie to ok. 45 KB; w RAM wewnętrznej brakowało miejsca i stacje https nie startowały
+// ("SSL - Memory allocation failed"). Gdy PSRAM się skończy, bierze RAM wewnętrzną jak dawniej.
+#include "mbedtls/platform.h"
+#include "esp_heap_caps.h"
+static void* tlsCalloc(size_t n, size_t size) {
+    void* p = heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    return p ? p : heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
+static void tlsFree(void* p) { heap_caps_free(p); }
+
 #if USE_OTA
 void setupOTA() {
     if (strlen(config.store.mdnsname) > 0) ArduinoOTA.setHostname(config.store.mdnsname);
@@ -129,6 +140,7 @@ static void revealDisplayBacklight(bool forceOn) {
 
 /*******************************************  SETUP *******************************************/
 void setup() {
+    mbedtls_platform_set_calloc_free(tlsCalloc, tlsFree); // (MB) TLS w PSRAM, przed pierwszym połączeniem
     Serial.begin(115200);
 #if defined(CONFIG_IDF_TARGET_ESP32S3) && ENC2_BTNR == 20
     // Release native USB pads for the encoder; native USB is unavailable.

@@ -648,6 +648,11 @@ void Player::setVol(uint8_t volume) {
   player.sendCommand({PR_VOL, volume});
 }
 
+// (MB) Wyciszone = MUTE zapamietal glosnosc, a glosnosc stoi na 0.
+bool Player::isMuted() {
+  return _muteVol > 0 && config.store.volume == 0;
+}
+
 // (MB) Wyciszenie z pilota: pierwsze nacisniecie scisza do 0, drugie przywraca.
 // Wyciszone 0 nie trafia do EEPROM, wiec po wylaczeniu radio wstaje z normalna glosnoscia.
 void Player::toggleMute() {

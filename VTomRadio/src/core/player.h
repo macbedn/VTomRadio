@@ -89,6 +89,7 @@ public:
   void stepVol(bool up);
   void setVol(uint8_t volume);
   void toggleMute(); /* (MB) wyciszenie z pilota */
+  bool isMuted();    /* (MB) czy wyciszone przyciskiem MUTE */
   uint8_t volToI2S(uint8_t volume);
   void setVolumeCurveDbLut(const float *dbValues, size_t count);
   void setVolumeCurveDbPoint(uint8_t index, float dbValue);

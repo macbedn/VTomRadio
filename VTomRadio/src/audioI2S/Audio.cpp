@@ -38,6 +38,15 @@ constexpr size_t m_resamplesBuffSize = m_outbuffSize * 8; // SRmin: 6KHz -> SRma
 // połączeń https są teraz w PSRAM (main.cpp, tlsCalloc). Wcześniej: 3500, bo 8192 zabierało RAM potrzebną dla HTTPS.
 constexpr size_t AUDIO_STACK_SIZE = 6144;
 
+// (MB) Licznik przerw dźwięku dla /cpu: wyjście I2S (DMA) nie dostało nowych danych na czas
+// (kolejka zwolnionych buforów DMA pełna = przetwornik gra ciszę). Liczy także przy zatrzymanym odtwarzaniu,
+// więc /cpu bierze pod uwagę tylko przyrosty w czasie grania.
+volatile uint32_t g_audioUnderruns = 0;
+static bool IRAM_ATTR audioI2sUnderrun(i2s_chan_handle_t, i2s_event_data_t*, void*) {
+    g_audioUnderruns++;
+    return false;
+}
+
 // static allocations for Audio task
 StaticTask_t __attribute__((unused)) xAudioTaskBuffer;
 StackType_t __attribute__((unused))  xAudioStack[AUDIO_STACK_SIZE];
@@ -6104,6 +6113,11 @@ bool Audio::i2s_config() {
     if (result != ESP_OK) { // ESP_ERR_INVALID_ARG?
         AUDIO_LOG_ERROR("I2S channel: invalid argument");
         return false;
+    }
+    { // (MB) licznik przerw dźwięku (dla /cpu)
+        i2s_event_callbacks_t cbs = {};
+        cbs.on_send_q_ovf = audioI2sUnderrun;
+        i2s_channel_register_event_callback(m_i2s_tx_handle, &cbs, NULL);
     }
 
     memset(&m_i2s_std_cfg, 0, sizeof(i2s_std_config_t));

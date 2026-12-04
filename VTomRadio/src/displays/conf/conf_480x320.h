@@ -76,6 +76,12 @@ const VU_WidgetConfig vuConfBidirectional PROGMEM = {45, 265, 8, 180, 7, 6, 2, 2
 #define BUFWARN_LEFT (470 - BUFWARN_SIZE)
 #define BUFWARN_TOP  (268 - BUFWARN_SIZE / 2)
 
+/* (MB) LOGO STACJI (włączane przez STATION_LOGO w myoptions.h): kwadrat 64x64 na wysokości pola kodeka,
+   na środku między kodekiem (koniec x=74) a zegarem (początek x≈188). Przy włączonych imieninach chowane. */
+#define STATION_LOGO_CONF 1
+// left, top, width, height
+const ImageWidgetConfig stationLogoConf PROGMEM = {99, 145, 64, 64};
+
 /* (MB) USYPIANIE: animacja gaśnięcia jak w starym telewizorze kineskopowym */
 #define SLEEP_CRT_ANIM 1
 

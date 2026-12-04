@@ -2,6 +2,9 @@
 // Włączane przez #define CPU_STATS w myoptions.h.
 // Radio mierzy samo co 2 s w tle, strona pokazuje ostatni wynik.
 #include "options.h"
+#ifdef STATION_LOGO
+#    include "stationlogo.h"
+#endif
 #ifdef CPU_STATS
 #    include "Arduino.h"
 #    include "cpustats.h"
@@ -19,6 +22,7 @@ const char* getFormat(BitrateFormat _format); // (MB) z netserver.cpp
 extern volatile uint32_t g_stallRestarts, g_stallLastUptimeS; // (MB) z timekeeper.cpp
 extern bool g_bufWarnShown; // (MB) stan "!" z display.cpp
 extern volatile int g_benchSteps; // (MB) test płynności listy
+extern volatile uint32_t g_audioUnderruns; // (MB) przerwy dźwięku z Audio.cpp
 
 namespace {
     constexpr int MAX_TASKS = 48;
@@ -53,7 +57,24 @@ namespace {
     volatile uint32_t  bufMinSinceRead = UINT32_MAX;
     constexpr uint32_t BUF_DISPLAY_FULL = 300000; // tyle radio przyjmuje za 100% na ekranie i dla "!"
 
+    // (MB) przerwy dźwięku (wyjście I2S bez danych): tylko w czasie grania i przy niepustym buforze wejściowym
+    // (zmiana stacji i łączenie się nie liczą)
+    uint32_t          udPrev = 0, udTotal = 0, udWin = 0, udLastMs = 0;
+    volatile uint32_t udSinceRead = 0;
+    void              sampleUnderruns() {
+        const uint32_t u = g_audioUnderruns;
+        const uint32_t d = u - udPrev;
+        udPrev = u;
+        if (d && player.isRunning() && player.inBufferFilled() > 0) {
+            udTotal += d;
+            udWin += d;
+            udSinceRead += d;
+            udLastMs = millis();
+        }
+    }
+
     void sampleBuffer() {
+        sampleUnderruns();
         if (!player.isRunning()) return;
         uint32_t f = player.inBufferFilled();
         if (f < bufMin) bufMin = f;
@@ -67,6 +88,10 @@ namespace {
     void appendBuffer(String& out) {
         out += g_bufWarnShown ? "\nWykrzyknik \"!\" na ekranie: SWIECI\n" : "\nWykrzyknik \"!\" na ekranie: nie\n";
         char     line[160];
+        snprintf(line, sizeof(line), "Przerwy dzwieku (wyjscie bez danych) w czasie grania: w oknie 2 s %u, od startu %u, ostatnia %ld s temu\n",
+                 (unsigned)udWin, (unsigned)udTotal, udLastMs ? (long)((millis() - udLastMs) / 1000) : -1L);
+        out += line;
+        udWin = 0;
         uint32_t size = player.getInBufferSize();
         if (size == 0) size = 1;
         if (bufCnt == 0) {
@@ -167,12 +192,15 @@ namespace {
         out += "Zapas stosu (B):";
         for (UBaseType_t i = 0; i < n; i++) {
             const char* tn = tasks[i].pcTaskName;
-            if (!strcmp(tn, "async_tcp") || !strcmp(tn, "PeriodicTask") || !strcmp(tn, "loopTask") || !strcmp(tn, "DspTask")) {
+            if (!strcmp(tn, "slogo") || !strcmp(tn, "async_tcp") || !strcmp(tn, "PeriodicTask") || !strcmp(tn, "loopTask") || !strcmp(tn, "DspTask")) {
                 snprintf(line, sizeof(line), " %s=%u", tn, (unsigned)tasks[i].usStackHighWaterMark);
                 out += line;
             }
         }
         out += "\n";
+#    ifdef STATION_LOGO
+        stationLogo.writeRankingText(out);
+#    endif
 
         // zapamietaj stan do nastepnego odswiezenia
         prevCount = 0;
@@ -331,6 +359,13 @@ namespace {
         xSemaphoreGive(reportMutex);
         uint32_t m = bufMinSinceRead;
         bufMinSinceRead = UINT32_MAX;
+        {
+            const uint32_t u = udSinceRead;
+            udSinceRead = 0;
+            char line[64];
+            snprintf(line, sizeof(line), "UNDERRUN od_ostatniego_odczytu=%u\n", (unsigned)u);
+            r += line;
+        }
         if (m != UINT32_MAX) {
             char line[96];
             snprintf(line, sizeof(line), "BUFREAD min_od_ostatniego_odczytu=%u\n", (unsigned)m);

@@ -1655,6 +1655,7 @@ function continueLoading(mode){
           case "fwupdate": window.location.href=`http://${hostname}/update.html`; break;
           case "webboard": window.location.href=`http://${hostname}/webboard`; break;
           case "themeeditor": window.location.href=`http://${hostname}/theme-editor.html`; break;
+          case "stationlogos": window.location.href=`http://${hostname}/logos.html`; break; // (MB) logo stacji
           case "btsettings":
             if (typeof btSupported !== 'undefined' && btSupported) window.location.href='bt.html';
             break;

@@ -124,6 +124,10 @@ void returnPlayer() {
     display.putRequest(NEWMODE, PLAYER);
 }
 
+#    if defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
+static StationLogoWidget* s_logowidget = nullptr; // (MB) logo stacji
+#    endif
+
 Display::~Display() {
     delete _pager;
     delete _footer;
@@ -266,6 +270,11 @@ void Display::_buildPager() {
     _bitratewidget = new BitrateWidget(bitrateConf, config.theme.bitrate, config.theme.background);
     _bitratewidget->setActive(true);
     pages[PG_PLAYER]->addWidget(_bitratewidget);
+
+#    if defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
+    s_logowidget = new StationLogoWidget(stationLogoConf); // (MB) logo stacji obok kodeka
+    pages[PG_PLAYER]->addWidget(s_logowidget);
+#    endif
 
 #    ifdef NAMEDAYS_FILE
     _namedaywidget = new NamedayWidget();
@@ -809,7 +818,13 @@ void Display::loop() {
                         if (_namedaywidget) {
                             _namedaywidget->clearNameday();
                         }
+#    if defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
+                        if (s_logowidget) s_logowidget->syncNameday(true); // (MB) imieniny: logo znika przed szerokim kodekiem
+#    endif
                         if (_bitratewidget) _bitratewidget->refresh();
+#    if defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
+                        if (s_logowidget) s_logowidget->syncNameday(false); // (MB) bez imienin: logo wraca
+#    endif
                         if (_namedaywidget && config.store.nameday) _namedaywidget->draw(true);
                     }
                     break;

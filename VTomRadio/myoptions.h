@@ -141,6 +141,10 @@ Supported languages: HU, PL, NL, GR, DE, CZ, SK, EN, MK (UA Local/namedays/named
 /*----- (autor: 0). Rdzen 1 dostaje wolny czas. Gdy bufor audio na /cpu spada, zakomentuj. -----*/
 #define PL_QUEUE_TICKS 1
 
+/*----- (MB) Logo stacji na ekranie (64x64 obok kodeka). Radio samo je pobiera (icy-logo, radio-browser). -----*/
+/*----- Panel: http://<IP radia>/logos.html. Zakomentuj, żeby wyłączyć. -----*/
+#define STATION_LOGO
+
 /*----- (MB) test: strona http://<IP radia>/cpu z obciazeniem rdzeni -----*/
 #define CPU_STATS
 

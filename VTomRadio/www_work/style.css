@@ -1786,3 +1786,29 @@ section .reset:hover svg.fill {
     height: 44px;
   }
 }
+
+/* (MB) Górny pasek: po dwa przyciski z każdej strony napisu-logo (doszedł przycisk logo stacji).
+   Boki nie mogą być węższe niż ich przyciski (inaczej wchodzą na napis), a na telefonie przyciski są mniejsze. */
+.logoside {
+  min-width: max-content;
+}
+
+@media screen and (max-width: 480px) {
+  #logow .gb.nb {
+    width: 40px;
+    height: 40px;
+  }
+
+  #logow .gb.nb svg {
+    width: 30px;
+  }
+
+  #logow .gb.active.nb svg {
+    width: 27px;
+  }
+
+  #logow,
+  #logow .logoside {
+    gap: 3px;
+  }
+}

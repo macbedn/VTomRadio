@@ -13,6 +13,7 @@
 #include "progressWidget.h"
 #include "scrollWidget.h"
 #include "sliderWidget.h"
+#include "stationLogoWidget.h"  // (MB) logo stacji
 #include "textBoxWidget.h"
 #include "textWidget.h"
 #include "volumeWidget.h"

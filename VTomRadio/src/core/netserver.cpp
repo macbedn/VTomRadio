@@ -17,6 +17,7 @@
 #include "timekeeper.h"
 #include "fs_api_http.h"
 #include "cpustats.h" // (MB) strona /cpu
+#include "stationlogo.h" // (MB) logo stacji, strona /logos.html
 #include "../displays/widgets/widgetsconfig.h"
 
 #ifdef USE_DLNA  //DLNA mod
@@ -429,6 +430,9 @@ bool NetServer::begin(bool quiet) {
   fs_api_http::register_routes(webserver);
 #ifdef CPU_STATS
   cpustats_register(webserver); // (MB) pomiar obciazenia rdzeni
+#endif
+#ifdef STATION_LOGO
+  stationLogoRegisterWeb(webserver); // (MB) logo stacji: zadanie w tle + strona /logos.html
 #endif
   webserver.onNotFound(handleNotFound);
   webserver.onFileUpload(handleUpload);
@@ -1976,6 +1980,9 @@ void NetServer::resetQueue() {
 }
 
 void handleUpload(AsyncWebServerRequest *request, String filename, size_t index, uint8_t *data, size_t len, bool final) {
+#ifdef STATION_LOGO
+  stationLogo.holdOff();  // (MB) wgrywanie programu/plików: logo stacji odpoczywa (RAM, Wi-Fi, flash)
+#endif
   if (fs_api_http::handle_manager_upload_chunk(request, filename, index, data, len, final)) {
     return;
   }

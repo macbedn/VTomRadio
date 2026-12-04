@@ -3,6 +3,7 @@
 #include "config.h"
 #include "display.h"
 #include "player.h"
+#include "stationlogo.h" // (MB) logo stacji
 #include "network.h"
 #include "netserver.h"
 #include "controls.h"
@@ -1888,6 +1889,9 @@ void Config::indexPlaylist() {
     }
     index.close();
     playlist.close();
+#ifdef STATION_LOGO
+    stationLogo.onPlaylistChanged(); // (MB) nowa lista: logo dopasuje się do nazw, brakujące radio pobierze
+#endif
 }
 
 // DLNA mod

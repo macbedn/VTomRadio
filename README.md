@@ -13,43 +13,47 @@
 >
 > **Czym się różni od oryginału:**
 >
-> **2026-12-05**
-> - logo stacji na ekranie (64×64, między kodekiem a zegarem): radio samo szuka logo grającej stacji
-> - na stałe w pamięci tylko logo 20 najczęściej słuchanych stacji, reszta pobierana przy słuchaniu
-> - panel WWW `/logos.html`: własne logo, usuwanie, ponowne szukanie
+> Przy każdej dacie wersja (link do tagu): od niej są w programie zmiany z tej i wcześniejszych sekcji.
+>
+> **2026-12-05 · [0.3.4_MB4](https://github.com/macbedn/VTomRadio/releases/tag/v0.3.4_MB4)**
 > - radio nie zawiesza się, gdy stacja nie odpowiada (serwer zrywa połączenie albo przekierowuje w kółko):
 >   najwyżej 6 prób połączenia, potem stop z napisem „Station not responding”; enkoder, pilot i WWW działają cały czas
 >
-> **2026-12-04**
+> **2026-12-05 · [0.3.4_MB3](https://github.com/macbedn/VTomRadio/releases/tag/v0.3.4_MB3)**
+> - logo stacji na ekranie (64×64, między kodekiem a zegarem): radio samo szuka logo grającej stacji
+> - na stałe w pamięci tylko logo 20 najczęściej słuchanych stacji, reszta pobierana przy słuchaniu
+> - panel WWW `/logos.html`: własne logo, usuwanie, ponowne szukanie
+>
+> **2026-12-04 · [0.3.4_MB2](https://github.com/macbedn/VTomRadio/releases/tag/v0.3.4_MB2)**
 > - bufory TLS (stacje https) w PSRAM zamiast w pamięci wewnętrznej: stacje https działają stabilniej
 > - stos zadania dźwięku 6144 B zamiast 3500 B: przy stacjach AAC/HLS nie grozi przepełnienie i restart
 > - pilot: przycisk MUTE, przy wyciszeniu przekreślony głośnik u dołu ekranu
 >
-> **2026-12-01**
+> **2026-12-01 · [0.3.2_MB](https://github.com/macbedn/VTomRadio/releases/tag/v0.3.2_MB)**
 > - radio nie zawiesza się (restart przez watchdog), gdy urwie się strumień stacji: log tylko z błędami
 >
-> **2026-11-30**
+> **2026-11-30 · [0.3.1_MB2](https://github.com/macbedn/VTomRadio/releases/tag/v0.3.1_MB2)**
 > - dokładniejszy zegar bez RTC: nie gubi sekund między synchronizacjami czasu
 > - strona `/cpu`: dryf zegara względem NTP
 > - przewijane napisy (nazwa stacji, tytuł) zajmują mniej procesora
 > - panel WWW: lista stacji ponawia pobieranie, zamiast zostawać pusta
 > - strona `/cpu`: czas pracy, przyczyna restartu, grająca stacja i kodek, licznik stall watchdoga
 >
-> **2026-11-29**
+> **2026-11-29 · [0.3.0_MB9](https://github.com/macbedn/VTomRadio/releases/tag/v0.3.0_MB9)**
 > - optymalizacja wydajności
 > - lista stacji i menu rysują się prawie 3 razy szybciej (dwa bufory w RAM, wysyłka w tle przez DMA)
 > - łącze do ekranu 80 MHz (ustawienie w `myoptions.h`, bez niego 40 MHz jak u autora)
 > - enkoder na liście stacji reaguje szybciej
 > - pasek przewijania na liście stacji: grubszy, z szerszym zaokrąglonym znacznikiem
 >
-> **2026-11-28**
+> **2026-11-28 · [0.3.0_MB4](https://github.com/macbedn/VTomRadio/releases/tag/v0.3.0_MB4)**
 > - znak „!” przy niskim buforze audio przeniesiony obok VU-metra
 >
-> **2026-11-14**
+> **2026-11-14 · [0.2.7_MB4](https://github.com/macbedn/VTomRadio/releases/tag/v0.2.7_MB4)**
 > - animacja przy wyłączaniu (CRT Screen-Off Animation): obraz gaśnie jak w starym telewizorze kineskopowym
 > - ekran aktualizacji z paskiem postępu
 >
-> **2026-11-13**
+> **2026-11-13 · [0.2.7_MB3](https://github.com/macbedn/VTomRadio/releases/tag/v0.2.7_MB3)**
 > - ikona Wi-Fi: słupki rysowane w kodzie
 > - znak „!” przy niskim buforze audio (liczony w sekundach dźwięku)
 > - płynniejsze przewijanie nazwy stacji, tytułu i listy stacji

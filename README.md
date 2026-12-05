@@ -17,6 +17,8 @@
 > - logo stacji na ekranie (64×64, między kodekiem a zegarem): radio samo szuka logo grającej stacji
 > - na stałe w pamięci tylko logo 20 najczęściej słuchanych stacji, reszta pobierana przy słuchaniu
 > - panel WWW `/logos.html`: własne logo, usuwanie, ponowne szukanie
+> - radio nie zawiesza się, gdy stacja nie odpowiada (serwer zrywa połączenie albo przekierowuje w kółko):
+>   najwyżej 6 prób połączenia, potem stop z napisem „Station not responding”; enkoder, pilot i WWW działają cały czas
 >
 > **2026-12-04**
 > - bufory TLS (stacje https) w PSRAM zamiast w pamięci wewnętrznej: stacje https działają stabilniej

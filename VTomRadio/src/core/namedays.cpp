@@ -111,4 +111,15 @@ const char *getNameDay(int month, int day) {
   return "";
 }
 
+
+// (MB) Wszystkie imiona dnia naraz, bez rotacji (uklad F pokazuje je w jednym wierszu)
+const char *getNameDayAll(int month, int day) {
+  const int daysInMonth[] = {31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  if (month < 1 || month > 12) return "";
+  int dayOfYear = day - 1;
+  for (int i = 0; i < month - 1; i++) dayOfYear += daysInMonth[i];
+  if (dayOfYear < 0 || dayOfYear >= 366) return "";
+  return namedays[dayOfYear];
+}
+
 #endif // NAMEDAY_ENABLED

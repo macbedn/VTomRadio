@@ -77,9 +77,13 @@ bool NamedayWidget::_applyFont(uint8_t size) {
 void NamedayWidget::_getNamedayUpper(char* dest, size_t len) {
     tm t{};
     network_get_timeinfo_snapshot(&t);
+#    ifdef LAYOUT_F
+    const char* nameday = getNameDayAll(t.tm_mon + 1, t.tm_mday); // (MB) wszystkie imiona naraz
+#    else
     const char* nameday = getNameDay(t.tm_mon + 1, t.tm_mday);
+#    endif
 
-    char tmp[32];
+    char tmp[64];
     strlcpy(tmp, nameday, sizeof(tmp));
 
     strlcpy(dest, tmp, len);

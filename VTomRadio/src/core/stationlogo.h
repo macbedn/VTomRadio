@@ -81,7 +81,9 @@ class StationLogo {
     void requestOne(uint16_t num, bool force);
     uint32_t lastChangedKey() const { return _lastChangedKey; } // 0 = zmiana ogólna
     bool removeLogo(uint32_t key);
-    bool saveManual(uint32_t key, const uint8_t* data, size_t len); // 8192 bajty RGB565
+    bool saveManual(uint32_t key, const uint8_t* data, size_t len, bool force = false); // RGB565; force: zapis na flash nawet w czasie grania
+    // (MB) Przed zaplanowanym restartem (wgranie programu/plików, reboot): logo z panelu czekające w PSRAM idzie na flash.
+    void flushBeforeRestart();
 
     // Dla panelu WWW
     void        writeInfoJson(Print& out); // grająca stacja i 20 najczęściej słuchanych

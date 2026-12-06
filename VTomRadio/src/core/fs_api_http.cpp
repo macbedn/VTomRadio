@@ -1,4 +1,5 @@
 #include "fs_api_http.h"
+#include "stationlogo.h" // (MB) zapis logo z panelu przed restartem
 
 #include <FS.h>
 #if __has_include(<LittleFS.h>)
@@ -470,6 +471,9 @@ void handle_fs_delete(AsyncWebServerRequest* request) {
 
 void handle_reboot(AsyncWebServerRequest* request) {
   request->send(200, "application/json", "{\"ok\":true,\"reboot\":true}");
+#ifdef STATION_LOGO
+  stationLogo.flushBeforeRestart(); // (MB)
+#endif
   delay(100);
   ESP.restart();
 }

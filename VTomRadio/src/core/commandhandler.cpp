@@ -6,6 +6,7 @@
 #include "netserver.h"
 #include "config.h"
 #include "timekeeper.h" // (MB) auto strefa czasu
+#include "stationlogo.h" // (MB)
 #include "clock_tts.h"
 #include "controls.h"
 #include "fonts.h"
@@ -599,10 +600,16 @@ bool CommandHandler::exec(const char* command, const char* value, uint8_t cid) {
         return true;
     }
     if (strEquals(command, "reboot")) {
+#ifdef STATION_LOGO
+        stationLogo.flushBeforeRestart(); // (MB)
+#endif
         ESP.restart();
         return true;
     }
     if (strEquals(command, "boot")) {
+#ifdef STATION_LOGO
+        stationLogo.flushBeforeRestart(); // (MB)
+#endif
         ESP.restart();
         return true;
     }

@@ -1564,6 +1564,9 @@ void NetServer::loop() {
   }
   if (shouldReboot) {
     Serial.println("Rebooting...");
+#ifdef STATION_LOGO
+    stationLogo.flushBeforeRestart(); // (MB) logo z panelu nie moze przepasc
+#endif
     delay(100);
     ESP.restart();
   }
@@ -2184,6 +2187,9 @@ void handleNotFound(AsyncWebServerRequest *request) {
     }
 
     request->redirect("/");
+#ifdef STATION_LOGO
+    stationLogo.flushBeforeRestart(); // (MB)
+#endif
     ESP.restart();
     return;
   }

@@ -2169,7 +2169,32 @@ bool StationLogo::removeLogo(uint32_t key) {
     return true;
 }
 
-bool StationLogo::saveManual(uint32_t key, const uint8_t* data, size_t len) {
+// (MB) Przed zaplanowanym restartem: logo wgrane z panelu, które czeka w PSRAM, zapisuje na flash
+// (inaczej restart je kasuje i radio pobiera logo z sieci). Dźwięk i tak zaraz się urwie.
+void StationLogo::flushBeforeRestart() {
+    if (!_begun) return;
+    uint16_t* img = (uint16_t*)ps_malloc(SLOGO_BYTES);
+    if (!img) return;
+    for (int n = 0; n < 8; n++) {
+        uint32_t pk = 0;
+        {
+            SlLock l(_mtx);
+            for (uint16_t i = 0; i < _count && !pk; i++)
+                if (_recs[i].flags & SLF_PEND) pk = _recs[i].key;
+        }
+        if (!pk) break;
+        bool ok = _cacheGet(pk, img) && saveManual(pk, (const uint8_t*)img, SLOGO_BYTES, true);
+        Serial.printf("[LOGO] %08lx: logo z panelu zapisane przed restartem: %s\n", (unsigned long)pk, ok ? "tak" : "NIE");
+        if (!ok) {
+            SlLock l(_mtx);
+            Rec*   r = _find(pk);
+            if (r) r->flags &= ~SLF_PEND;
+        }
+    }
+    free(img);
+}
+
+bool StationLogo::saveManual(uint32_t key, const uint8_t* data, size_t len, bool force) {
     if (!key || !data || len != SLOGO_BYTES) return false;
     char path[32];
     pathFor(key, path, sizeof(path));
@@ -2180,7 +2205,7 @@ bool StationLogo::saveManual(uint32_t key, const uint8_t* data, size_t len) {
         hasFile = r && (r->flags & SLF_FILE);
     }
     if (!slFsHasRoom(hasFile)) return false;
-    if (!slFlashOk()) {
+    if (!force && !slFlashOk()) {
         // (MB) radio gra: logo od razu w PSRAM (ekran, panel), na flash dopiero gdy radio nie gra (zapis 32 KB szarpał dźwięk)
         _cachePut(key, (const uint16_t*)data, true);
         {

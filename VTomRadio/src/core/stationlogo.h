@@ -6,8 +6,13 @@
 #ifdef STATION_LOGO
 #    include <Arduino.h>
 
-#    define SLOGO_W     64
-#    define SLOGO_H     64
+#    ifdef LAYOUT_F
+#        define SLOGO_W 128 // (MB) uklad F: logo 128x128 (32 KB na plik)
+#        define SLOGO_H 128
+#    else
+#        define SLOGO_W 64
+#        define SLOGO_H 64
+#    endif
 #    define SLOGO_BYTES (SLOGO_W * SLOGO_H * 2)
 #    define SLOGO_DIR   "/logos"
 
@@ -150,10 +155,11 @@ class StationLogo {
         uint32_t  key;
         uint32_t  used;
         uint16_t* px;
+        bool      pin; // (MB) logo wgrane ręcznie, czeka na zapis na flash: nie wypada z pamięci
     };
     Cache* _cache = nullptr;
     bool   _cacheGet(uint32_t key, uint16_t* buf);
-    void   _cachePut(uint32_t key, const uint16_t* img);
+    void   _cachePut(uint32_t key, const uint16_t* img, bool pin = false);
     void   _cacheDrop(uint32_t key);
     bool   _cacheHas(uint32_t key);
 

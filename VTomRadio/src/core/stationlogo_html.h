@@ -3,6 +3,9 @@
 // Wygląd jak inne podstrony panelu: style.css + theme.css z radia, logo radia u góry, przycisk "done" na dole.
 #pragma once
 #include <Arduino.h>
+#include "stationlogo.h"
+#define SL_HTML_STR2(x) #x
+#define SL_HTML_STR(x)  SL_HTML_STR2(x) // rozmiar logo wstawiony do skryptu strony
 
 const char stationlogo_html[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <html lang="pl">
@@ -34,7 +37,7 @@ const char stationlogo_html[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 .row:hover,.row.sel{background:var(--playlist-hover)}
 .rk{flex:none;width:22px;text-align:right;font-size:14px;color:var(--accent-dark)}
 .logo{width:48px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--accent-dark);border:1px solid var(--section-border);border-radius:4px;overflow:hidden}
-.logo img{width:48px;height:48px;image-rendering:pixelated}
+.logo img{width:48px;height:48px}
 .row .nm{flex:1;min-width:0;font-size:16px;color:var(--main-text-color);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .min{flex:none;font-size:13px;color:var(--accent-dark)}
 .hint{font-size:13px;text-align:center;color:var(--accent-dark);margin:4px 0 12px}
@@ -78,6 +81,7 @@ i użyj <b>wgraj plik</b>. Przeglądarka sama go zmniejszy (także SVG, WebP, IC
 <div class="fb done" id="done">done</div>
 <div id="copy">powered by <a target="_blank" href="https://github.com/VaraiTamas/VTomRadio.git">VTom Radio</a><span id="version"></span></div>
 <script>
+)rawliteral" "const SLW=" SL_HTML_STR(SLOGO_W) ";" R"rawliteral(
 const SRC={1:'z nagłówka stacji (icy-logo)',2:'z bazy radio-browser',3:'z bazy radio-browser (po nazwie)',4:'wgrane ręcznie',5:'ze strony stacji',6:'z laut.fm'};
 const RS={1:'nieobsługiwany format',2:'JPG progresywny',3:'za małe',4:'zbyt wydłużone',5:'za duże',6:'nie da się otworzyć',7:'niewidoczne na tle',8:'jednolita plama koloru',9:'błąd pobierania',10:'brak miejsca w radiu',11:'brak pamięci RAM'};
 let data=null,sel=null,bg='#000000',timer=null,lastTxt='';
@@ -136,14 +140,15 @@ $('file').onchange=async()=>{const f=$('file').files[0];const it=shown();if(!f||
   let w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;if(!w||!h){w=h=256;}
   // pomniejszanie stopniami (lepsza jakość niż jednym skokiem)
   let src=im,sw=w,sh=h;
-  while(Math.max(sw,sh)>128){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw/2));c.height=Math.max(1,Math.round(sh/2));
+  const S=SLW;
+  while(Math.max(sw,sh)>2*S){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw/2));c.height=Math.max(1,Math.round(sh/2));
    const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(src,0,0,c.width,c.height);src=c;sw=c.width;sh=c.height;}
-  const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d');
-  x.fillStyle=bg;x.fillRect(0,0,64,64);x.imageSmoothingQuality='high';
-  const s=Math.min(64/sw,64/sh),tw=Math.round(sw*s),th=Math.round(sh*s);
-  x.drawImage(src,Math.floor((64-tw)/2),Math.floor((64-th)/2),tw,th);
-  const p=x.getImageData(0,0,64,64).data;const out=new Uint16Array(64*64);
-  for(let i=0;i<64*64;i++){const r=p[i*4],g=p[i*4+1],b=p[i*4+2];out[i]=((r&0xF8)<<8)|((g&0xFC)<<3)|(b>>3);}
+  const c=document.createElement('canvas');c.width=S;c.height=S;const x=c.getContext('2d');
+  x.fillStyle=bg;x.fillRect(0,0,S,S);x.imageSmoothingQuality='high';
+  const s=Math.min(S/sw,S/sh),tw=Math.round(sw*s),th=Math.round(sh*s);
+  x.drawImage(src,Math.floor((S-tw)/2),Math.floor((S-th)/2),tw,th);
+  const p=x.getImageData(0,0,S,S).data;const out=new Uint16Array(S*S);
+  for(let i=0;i<S*S;i++){const r=p[i*4],g=p[i*4+1],b=p[i*4+2];out[i]=((r&0xF8)<<8)|((g&0xFC)<<3)|(b>>3);}
   URL.revokeObjectURL(url);
   const r=await fetch('/logos/upload?k='+upKey,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:out.buffer});
   if(!r.ok)alert('Nie udało się wgrać logo');load();};

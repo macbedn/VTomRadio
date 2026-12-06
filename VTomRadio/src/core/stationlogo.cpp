@@ -73,6 +73,7 @@ StationLogo stationLogo;
 #    define SL_HOMES_PATH    SLOGO_DIR "/homes.txt"
 #    define SL_MAX_HOMESAVE  400
 #    define SLF_FILE         0x01  // Rec.flags: plik logo istnieje
+#    define SLF_PEND         0x02  // Rec.flags: logo wgrane ręcznie czeka w PSRAM na zapis na flash
 #    define SL_URLS_PATH     SLOGO_DIR "/urls.txt"
 #    define SL_LISTEN_PATH   SLOGO_DIR "/listen.bin"
 #    define SL_LISTEN_TMP    SLOGO_DIR "/listen.tmp"
@@ -81,7 +82,7 @@ StationLogo stationLogo;
 #    define SL_LISTEN_DAYS   30
 #    define SL_MAX_URLS      400
 #    define SL_MAX_LISTEN    400
-#    define SL_CACHE_N       40     // logo w PSRAM (8 KB każde)
+#    define SL_CACHE_N       40     // logo w PSRAM (SLOGO_BYTES każde: 8 KB, w układzie F 32 KB)
 #    define SL_TOP_N         20     // tyle najczęściej słuchanych stacji ma logo na stałe
 #    define SL_KEEP_N        25     // pliki logo stacji spoza tylu najczęściej słuchanych są usuwane (zapas 5 miejsc)
 #    define SL_IDLE_MS       120000 // "radio nie gra": od 2 min (sama zmiana stacji się nie liczy)
@@ -766,7 +767,7 @@ bool StationLogo::_cacheHas(uint32_t key) {
     return false;
 }
 
-void StationLogo::_cachePut(uint32_t key, const uint16_t* img) {
+void StationLogo::_cachePut(uint32_t key, const uint16_t* img, bool pin) {
     SlLock l(_mtx);
     if (!_cache) _cache = (Cache*)ps_calloc(SL_CACHE_N, sizeof(Cache));
     if (!_cache) return;
@@ -775,10 +776,10 @@ void StationLogo::_cachePut(uint32_t key, const uint16_t* img) {
         if (_cache[i].key == key) c = &_cache[i];
     for (int i = 0; i < SL_CACHE_N && !c; i++)
         if (_cache[i].key == 0) c = &_cache[i];
-    if (!c) { // pełno: wypada najdawniej używane
-        c = &_cache[0];
-        for (int i = 1; i < SL_CACHE_N; i++)
-            if (millis() - _cache[i].used > millis() - c->used) c = &_cache[i];
+    if (!c) { // pełno: wypada najdawniej używane (ale nie ręczne czekające na zapis)
+        for (int i = 0; i < SL_CACHE_N; i++)
+            if (!_cache[i].pin && (!c || millis() - _cache[i].used > millis() - c->used)) c = &_cache[i];
+        if (!c) return;
     }
     if (!c->px) c->px = (uint16_t*)ps_malloc(SLOGO_BYTES);
     if (!c->px) {
@@ -788,13 +789,17 @@ void StationLogo::_cachePut(uint32_t key, const uint16_t* img) {
     memcpy(c->px, img, SLOGO_BYTES);
     c->key = key;
     c->used = millis();
+    c->pin = pin;
 }
 
 void StationLogo::_cacheDrop(uint32_t key) {
     SlLock l(_mtx);
     if (!_cache) return;
     for (int i = 0; i < SL_CACHE_N; i++)
-        if (_cache[i].key == key) _cache[i].key = 0;
+        if (_cache[i].key == key) {
+            _cache[i].key = 0;
+            _cache[i].pin = false;
+        }
 }
 
 /* ------------------------------------------------------------------ HTTP */
@@ -1404,7 +1409,8 @@ static inline void rgbOf(uint16_t c, int& r, int& g, int& b) {
     b = (c & 0x1F) * 255 / 31;
 }
 
-// Dekoduje, pomniejsza do 64x64 (uśrednianie), sprawdza widoczność. out: 64*64 RGB565.
+// Dekoduje, pomniejsza do SLOGO_W x SLOGO_H (uśrednianie), sprawdza widoczność. out: SLOGO_W*SLOGO_H RGB565.
+// (MB) Obrazek mniejszy niż pole (np. 64 px przy logo 128) jest powiększany (każdy piksel źródła na kilka pól).
 static uint8_t slConvert(const uint8_t* d, size_t len, uint16_t bg, uint16_t* out) {
     slIcoPng(d, len); // ICO z PNG w środku: dalej jak zwykły PNG
     bool     isPng = false;
@@ -1451,18 +1457,22 @@ static uint8_t slConvert(const uint8_t* d, size_t len, uint16_t bg, uint16_t* ou
         spr.deleteSprite();
         return SLR_MEMORY;
     }
+    // (MB) każde pole celu = średnia z prostokąta źródła; przy powiększaniu prostokąt ma 1 piksel
     for (int sy = 0; sy < dh; sy++) {
         spr.readRect(0, sy, dw, 1, row); // LovyanGFX oddaje tu bajty zamienione (swap565)
-        const int ty = sy * th / dh;
+        const int ty0 = sy * th / dh, ty1 = max(ty0 + 1, (sy + 1) * th / dh);
         for (int sx = 0; sx < dw; sx++) {
-            const int tx = sx * tw / dw;
+            const int tx0 = sx * tw / dw, tx1 = max(tx0 + 1, (sx + 1) * tw / dw);
             int       pr, pg, pb;
             rgbOf(__builtin_bswap16(row[sx]), pr, pg, pb);
-            uint32_t* a = &acc[(ty * tw + tx) * 4];
-            a[0] += pr;
-            a[1] += pg;
-            a[2] += pb;
-            a[3]++;
+            for (int ty = ty0; ty < ty1 && ty < th; ty++)
+                for (int tx = tx0; tx < tx1 && tx < tw; tx++) {
+                    uint32_t* a = &acc[(ty * tw + tx) * 4];
+                    a[0] += pr;
+                    a[1] += pg;
+                    a[2] += pb;
+                    a[3]++;
+                }
         }
     }
     spr.deleteSprite();
@@ -1852,6 +1862,29 @@ void StationLogo::_countFiles() {
 // Ulubione stacje (najczęściej słuchane): logo, które jest w PSRAM, zapisuje na stałe. Jedno na wywołanie.
 void StationLogo::_promoteTop() {
     if (!slFlashOk()) return; // radio gra: po zatrzymaniu
+    { // (MB) najpierw logo wgrane z panelu w czasie grania
+        uint32_t pk = 0;
+        {
+            SlLock l(_mtx);
+            for (uint16_t i = 0; i < _count && !pk; i++)
+                if (_recs[i].flags & SLF_PEND) pk = _recs[i].key;
+        }
+        if (pk) {
+            uint16_t* img = (uint16_t*)ps_malloc(SLOGO_BYTES);
+            const bool have = img && _cacheGet(pk, img);
+            if (have) saveManual(pk, (const uint8_t*)img, SLOGO_BYTES); // radio nie gra: zapis od razu, zdejmuje SLF_PEND
+            else {
+                SlLock l(_mtx);
+                Rec*   r = _find(pk);
+                if (r) {
+                    r->flags &= ~SLF_PEND;
+                    if (!(r->flags & SLF_FILE)) r->status = SL_NONE; // obrazka już nie ma: radio poszuka samo
+                }
+            }
+            free(img);
+            return; // jeden zapis naraz
+        }
+    }
     uint32_t top[SL_TOP_N];
     int      nt = _topKeys(top, SL_TOP_N);
     if (!nt) return;
@@ -2048,10 +2081,36 @@ void StationLogo::begin() {
     {   // raz przy starcie: które logo mają plik (potem lista w panelu nie sprawdza plików)
         SlLock l(_mtx);
         char   path[32];
+        uint16_t dropped = 0;
         for (uint16_t i = 0; i < _count; i++) {
             pathFor(_recs[i].key, path, sizeof(path));
-            if (LittleFS.exists(path)) _recs[i].flags |= SLF_FILE;
-            else _recs[i].flags &= ~SLF_FILE;
+            if (LittleFS.exists(path)) {
+                // (MB) plik innego rozmiaru (np. logo 64 po przejściu na 128): usunąć, radio pobierze logo od nowa
+                File   f = LittleFS.open(path, "r");
+                size_t sz = f ? f.size() : 0;
+                if (f) f.close();
+                if (sz != SLOGO_BYTES) {
+                    LittleFS.remove(path);
+                    _recs[i].flags &= ~SLF_FILE;
+                    _recs[i].status = SL_NONE;
+                    _recs[i].reason = SLR_NONE;
+                    _recs[i].ver++;
+                    dropped++;
+                    continue;
+                }
+                _recs[i].flags |= SLF_FILE;
+                _recs[i].flags &= ~SLF_PEND;
+            } else {
+                _recs[i].flags &= ~SLF_FILE;
+                if (_recs[i].flags & SLF_PEND) { // logo z panelu nie zdążyło na flash przed restartem: radio poszuka samo
+                    _recs[i].flags &= ~SLF_PEND;
+                    if (_recs[i].status == SL_MANUAL) _recs[i].status = SL_NONE;
+                }
+            }
+        }
+        if (dropped) {
+            _saveIndex();
+            Serial.printf("[LOGO] usunięto %u plików logo innego rozmiaru (teraz %dx%d)\n", dropped, SLOGO_W, SLOGO_H);
         }
     }
     slFsMeasure();
@@ -2098,6 +2157,11 @@ bool StationLogo::removeLogo(uint32_t key) {
     if (LittleFS.remove(path)) slFsAdd(-SLOGO_BYTES);
     _cacheDrop(key);
     _dropUrl(key);
+    {
+        SlLock l(_mtx);
+        Rec*   r = _find(key);
+        if (r) r->flags &= ~SLF_PEND; // (MB) usunięte: nie zapisywać później z PSRAM
+    }
     _set(key, SL_MANUAL, SLS_NONE, SLR_NONE, 0, true); // usunięte ręcznie: radio samo nie pobierze
     _bumpVer(key);
     _lastChangedKey = key;
@@ -2116,6 +2180,21 @@ bool StationLogo::saveManual(uint32_t key, const uint8_t* data, size_t len) {
         hasFile = r && (r->flags & SLF_FILE);
     }
     if (!slFsHasRoom(hasFile)) return false;
+    if (!slFlashOk()) {
+        // (MB) radio gra: logo od razu w PSRAM (ekran, panel), na flash dopiero gdy radio nie gra (zapis 32 KB szarpał dźwięk)
+        _cachePut(key, (const uint16_t*)data, true);
+        {
+            SlLock l(_mtx);
+            Rec*   r = _get(key);
+            if (r) r->flags |= SLF_PEND;
+        }
+        _set(key, SL_MANUAL, SLS_USER, SLR_NONE, -1, false);
+        _bumpVer(key);
+        _lastChangedKey = key;
+        _version++;
+        Serial.printf("[LOGO] %08lx: logo z panelu w PSRAM, zapis na flash gdy radio nie gra\n", (unsigned long)key);
+        return true;
+    }
     File f = LittleFS.open(path, "w");
     bool ok = f && f.write(data, len) == len;
     if (f) f.close();
@@ -2125,6 +2204,11 @@ bool StationLogo::saveManual(uint32_t key, const uint8_t* data, size_t len) {
     }
     if (!hasFile) slFsAdd(SLOGO_BYTES);
     _cacheDrop(key);
+    {
+        SlLock l(_mtx);
+        Rec*   r = _find(key);
+        if (r) r->flags &= ~SLF_PEND;
+    }
     _set(key, SL_MANUAL, SLS_USER, SLR_NONE, 1, true);
     _bumpVer(key);
     _lastChangedKey = key;
@@ -2285,6 +2369,12 @@ void stationLogoRegisterWeb(AsyncWebServer& server) {
         }
         uint8_t        hdr[66] = {0};
         const uint32_t fsize = sizeof(hdr) + SLOGO_BYTES;
+        uint8_t*       bmp = (uint8_t*)ps_malloc(fsize); // (MB) cały plik w PSRAM, wysyłany kawałkami (bez 32 KB w małej RAM)
+        if (!bmp) {
+            free(px);
+            request->send(503, "text/plain", "no memory");
+            return;
+        }
         auto           le32 = [&](int o, uint32_t v) {
             hdr[o] = v;
             hdr[o + 1] = v >> 8;
@@ -2305,11 +2395,17 @@ void stationLogoRegisterWeb(AsyncWebServer& server) {
         le32(54, 0xF800);
         le32(58, 0x07E0);
         le32(62, 0x001F);
-        AsyncResponseStream* r = request->beginResponseStream("image/bmp", fsize + 64);
-        r->addHeader("Cache-Control", "max-age=604800"); // adres ma ?v=wersja, po zmianie logo jest inny
-        r->write(hdr, sizeof(hdr));
-        r->write((const uint8_t*)px, SLOGO_BYTES);
+        memcpy(bmp, hdr, sizeof(hdr));
+        memcpy(bmp + sizeof(hdr), px, SLOGO_BYTES);
         free(px);
+        AsyncWebServerResponse* r = request->beginResponse("image/bmp", fsize, [bmp, fsize](uint8_t* out, size_t maxLen, size_t index) -> size_t {
+            if (index >= fsize) return 0;
+            const size_t n = min(maxLen, (size_t)(fsize - index));
+            memcpy(out, bmp + index, n);
+            if (index + n >= fsize) free(bmp); // ostatni kawałek: bufor już niepotrzebny
+            return n;
+        });
+        r->addHeader("Cache-Control", "max-age=604800"); // adres ma ?v=wersja, po zmianie logo jest inny
         request->send(r);
     });
 
@@ -2344,7 +2440,7 @@ void stationLogoRegisterWeb(AsyncWebServer& server) {
         request->send(200, "text/plain", "OK");
     });
 
-    // Logo wgrane z przeglądarki: surowe 8192 bajty RGB565 (przeglądarka sama pomniejsza obrazek)
+    // Logo wgrane z przeglądarki: surowe SLOGO_BYTES bajtów RGB565 (przeglądarka sama pomniejsza obrazek do SLOGO_W)
     server.on(
         "/logos/upload", HTTP_POST,
         [](AsyncWebServerRequest* request) {

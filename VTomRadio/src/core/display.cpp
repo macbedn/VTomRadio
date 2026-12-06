@@ -1,4 +1,10 @@
 #include "Arduino.h"
+#include "../displays/widgets/layoutF.h"
+#ifdef LAYOUT_F
+#    define LF_WEATHER_OFF config.store.nameday // (MB) uklad F: imieniny zajmuja wiersz pogody
+#else
+#    define LF_WEATHER_OFF false
+#endif
 #include "options.h"
 #include "WiFi.h"
 #include "time.h"
@@ -201,7 +207,11 @@ void Display::_bootScreen() {
 }
 
 void Display::_buildPager() {
+#    ifdef LAYOUT_F
+    _meta->init("*", metaConf, lfColors.vu, config.theme.background); // (MB) nazwa stacji w kolorze z logo
+#    else
     _meta->init("*", metaConf, config.theme.meta, config.theme.metabg);
+#    endif
     _title1->init("*", title1Conf, config.theme.title1, config.theme.background);
     _clock->init(clockConf, 0, 0);
     _plcurrent->init("*", playlistConf, config.theme.plcurrent, config.theme.plheader); // scrollwidget
@@ -214,10 +224,12 @@ void Display::_buildPager() {
 
     _plbackground = new FillWidget(playlBGConf, config.theme.plcurrentfill);
 
+#    ifndef LAYOUT_F // (MB) uklad F: bez paska pod nazwa stacji
 #    if DSP_INVERT_TITLE || defined(DSP_OLED)
     _metabackground = new FillWidget(metaBGConf, config.theme.metafill);
 #    else
     _metabackground = new FillWidget(metaBGConfInv, config.theme.metafill);
+#    endif
 #    endif
 
 #    ifndef HIDE_VU
@@ -267,11 +279,15 @@ void Display::_buildPager() {
     if (_title2) { pages[PG_PLAYER]->addWidget(_title2); }
     if (_weather) { pages[PG_PLAYER]->addWidget(_weather); }
 
+#    if defined(LAYOUT_F) && defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
+    s_logowidget = new StationLogoWidget(stationLogoConf); // (MB) uklad F: najpierw lewy pas z logo, potem to, co na nim lezy
+    pages[PG_PLAYER]->addWidget(s_logowidget);
+#    endif
     _bitratewidget = new BitrateWidget(bitrateConf, config.theme.bitrate, config.theme.background);
     _bitratewidget->setActive(true);
     pages[PG_PLAYER]->addWidget(_bitratewidget);
 
-#    if defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
+#    if !defined(LAYOUT_F) && defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
     s_logowidget = new StationLogoWidget(stationLogoConf); // (MB) logo stacji obok kodeka
     pages[PG_PLAYER]->addWidget(s_logowidget);
 #    endif
@@ -346,7 +362,7 @@ void Display::_start() {
         if (config.store.audioinfo) { _heapbar->setValue(player.inBufferFilled()); }
     }
 
-    if (_weather) { _weather->lock(!config.store.showweather); }
+    if (_weather) { _weather->lock(!config.store.showweather || LF_WEATHER_OFF); }
     if (_weather && config.store.showweather) { _weather->setText(LANG::const_getWeather); } // Üres string.
 
     if (_vuwidget) { _vuwidget->lock(); }
@@ -356,7 +372,7 @@ void Display::_start() {
 
     if (_wifiwidget) { _wifiwidget->setRSSI(WiFi.RSSI()); }
 #    ifndef HIDE_IP
-    if (_ipbox) { _ipbox->setText(config.ipToStr(WiFi.localIP()), iptxtFmt); }
+    if (_ipbox) { _setIpText(); }
 #    endif
     _volume();
     _station();
@@ -382,7 +398,11 @@ void Display::_showDialog(const char* title) {
 } // _showDialog vége
 
 void Display::_refreshThemeColors() {
+#    ifdef LAYOUT_F
+    if (_meta) { _meta->setColors(lfColors.vu, config.theme.background); }
+#    else
     if (_meta) { _meta->setColors(config.theme.meta, config.theme.metabg); }
+#    endif
     if (_title1) { _title1->setColors(config.theme.title1, config.theme.background); }
     if (_title2) { _title2->setColors(config.theme.title2, config.theme.background); }
     if (_metabackground) { _metabackground->setColors(config.theme.metafill, config.theme.metafill); }
@@ -391,7 +411,11 @@ void Display::_refreshThemeColors() {
     if (_plcurrent) { _plcurrent->setColors(config.theme.plcurrent, config.theme.plheader); }
     if (_plbackground) { _plbackground->setColors(config.theme.plcurrentfill, config.theme.plcurrentfill); }
     if (_ipbox) { _ipbox->setColors(config.theme.ip, config.theme.ip_bg, config.theme.ip_border); }
+#    ifdef LAYOUT_F
+    if (_chbox) { _chbox->setColors(lfColors.vu, lfColors.panel, lfColors.panel); }
+#    else
     if (_chbox) { _chbox->setColors(config.theme.ch, config.theme.ch_bg, config.theme.ch_border); }
+#    endif
     if (_heapbar) { _heapbar->setColors(config.theme.buffer, config.theme.background); }
     if (_btwidget) { _btwidget->invalidate(); }
 }
@@ -664,6 +688,17 @@ void Display::invalidateThemeWidgets() {
 }
 
 void Display::loop() {
+#    ifdef LAYOUT_F
+    // (MB) uklad F: nowy kolor pasa (inne logo) = nazwa stacji i plakietka numeru w nowym kolorze
+    {
+        static uint32_t lfSeen = 0;
+        if (_playerWidgetsReady && _mode == PLAYER && lfSeen != lfVersion) {
+            lfSeen = lfVersion;
+            if (_meta) _meta->setColors(lfColors.vu, config.theme.background);
+            if (_chbox) _chbox->setColors(lfColors.vu, lfColors.panel, lfColors.panel);
+        }
+    }
+#    endif
     static uint32_t lastNetworkInfoSwitchMs = 0;
     static bool networkInfoSwitchStarted = false;
     static bool showSsid = false;
@@ -826,6 +861,9 @@ void Display::loop() {
                         if (s_logowidget) s_logowidget->syncNameday(false); // (MB) bez imienin: logo wraca
 #    endif
                         if (_namedaywidget && config.store.nameday) _namedaywidget->draw(true);
+#    ifdef LAYOUT_F
+                        if (_weather) _weather->lock(!config.store.showweather || LF_WEATHER_OFF); // (MB) imieniny albo pogoda w tym samym wierszu
+#    endif
                     }
                     break;
 
@@ -849,11 +887,11 @@ void Display::loop() {
                     if (_weather) {
                         // Clear the old text before unlocking, otherwise the last forecast flashes up until the fresh one arrives.
                         if (config.store.showweather) { _weather->setText(LANG::const_getWeather); }
-                        _weather->lock(!config.store.showweather);
+                        _weather->lock(!config.store.showweather || LF_WEATHER_OFF);
                     }
                     if (!config.store.showweather) {
 #    ifndef HIDE_IP
-                        if (_ipbox) { _ipbox->setText(config.ipToStr(WiFi.localIP()), iptxtFmt); }
+                        if (_ipbox) { _setIpText(); }
 #    endif
                     }
                     break;
@@ -906,7 +944,7 @@ void Display::loop() {
                         if (network.beginReconnect) {
                             _ipbox->setText("WiFi Scan...");
                         } else {
-                            _ipbox->setText(config.ipToStr(WiFi.localIP()), iptxtFmt);
+                            _setIpText();
                         }
                     }
 #    endif
@@ -922,7 +960,11 @@ void Display::loop() {
     }
 
 #    ifndef HIDE_IP
+#        ifdef LAYOUT_F
+    if (false) {
+#        else
     if (_ipbox && config.store.showSsid && !network.beginReconnect && WiFi.status() == WL_CONNECTED) {
+#        endif
         const uint32_t now = millis();
         if (!networkInfoSwitchStarted) {
             lastNetworkInfoSwitchMs = now;
@@ -934,7 +976,7 @@ void Display::loop() {
                 String ssid = WiFi.SSID();
                 _ipbox->setText(ssid.c_str());
             } else {
-                _ipbox->setText(config.ipToStr(WiFi.localIP()), iptxtFmt);
+                _setIpText();
             }
         }
     } else {
@@ -1144,6 +1186,20 @@ void Display::_setRSSI(int rssi) {
     _rssi->setText(rssiG);
 }
 
+// (MB) Pole IP: w ukladzie F "siec · IP" w pasku stanu, inaczej sam adres.
+void Display::_setIpText() {
+#    ifndef HIDE_IP
+    if (!_ipbox) return;
+#        ifdef LAYOUT_F
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%s Â· %s", WiFi.SSID().c_str(), config.ipToStr(WiFi.localIP()));
+    _ipbox->setText(buf);
+#        else
+    _ipbox->setText(config.ipToStr(WiFi.localIP()), iptxtFmt);
+#        endif
+#    endif
+}
+
 void Display::_station() {
     _channel();
     _meta->setAlign(metaConf.widget.align);
@@ -1162,7 +1218,11 @@ void Display::_channel() {
     } else if (config.getMode() == PM_SDCARD) {
         _chbox->setText(config.lastStation(), "SD:%d");
     } else {
+#    ifdef LAYOUT_F
+        _chbox->setText(config.lastStation(), "%d"); // (MB) uklad F: sam numer na plakietce przed nazwa
+#    else
         _chbox->setText(config.lastStation(), config.isDlnaMode() ? "DLNA:%d" : "WEB:%d");
+#    endif
     }
 }
 

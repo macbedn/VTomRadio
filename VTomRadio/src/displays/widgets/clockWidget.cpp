@@ -269,7 +269,71 @@ void ClockWidget::_drawShortDateSSD1322() {
 }
 #endif
 
+#ifdef LAYOUT_F
+// (MB) UKLAD F: godzina bez sekund i bez migajacego dwukropka (rysowanie raz na minute),
+// czcionka "sekundowa" stylu zegara (ok. 45 px), wyrownana do prawej; data po lewej, w tym samym wierszu.
+void ClockWidget::_printClockF(bool redraw) {
+    if (!redraw && _drawTimeinfo.tm_min == _fMin && _drawTimeinfo.tm_hour == _fHour) return;
+    _fMin = _drawTimeinfo.tm_min;
+    _fHour = _drawTimeinfo.tm_hour;
+    char t[8];
+    strftime(t, sizeof(t), config.store.clockAmPmStyle ? "%I:%M" : "%H:%M", &_drawTimeinfo);
+    if (t[0] == '0') t[0] = ' ';
+    if (_drawTimeinfo.tm_year <= 100) strcpy(t, "--:--");
+
+    if (!_fSpr) {
+        _fSpr = new LGFX_Sprite(&dsp);
+        _fSpr->setColorDepth(16);
+        _fSpr->setPsram(true);
+    }
+    if (_fFont != font_vlw_clock_sec || !_fSpr->getBuffer()) {
+        _fFont = font_vlw_clock_sec;
+        if (_fFont) _fSpr->loadFont((const uint8_t*)_fFont);
+        else _fSpr->setTextSize(3);
+        const uint16_t w = _fSpr->textWidth("88:88") + 4, h = _fSpr->fontHeight();
+        if (_fSpr->getBuffer()) _fSpr->deleteSprite();
+        _fSpr->createSprite(w, h);
+    }
+    _fSpr->fillSprite(config.theme.background);
+    _fSpr->setTextColor(config.theme.clock, config.theme.background);
+    _fSpr->setTextDatum(lgfx::top_right);
+    _fSpr->drawString(t, _fSpr->width(), 0);
+    const int16_t cx = dsp.width() - _clockConf.left - _fSpr->width();
+    _fSpr->pushSprite(cx, _clockConf.top);
+
+#    ifndef HIDE_DATE
+    _formatDate();
+    WidgetConfig dc;
+    memcpy_P(&dc, &dateConf, sizeof(WidgetConfig));
+    if (!_fDate) {
+        _fDate = new LGFX_Sprite(&dsp);
+        _fDate->setColorDepth(16);
+        _fDate->setPsram(true);
+    }
+    if (font_vlw_16) _fDate->loadFont(font_vlw_16);
+    const int16_t dw = cx - dc.left - 8;
+    if (dw > 0) {
+        if (!_fDate->getBuffer() || _fDate->width() != dw) {
+            if (_fDate->getBuffer()) _fDate->deleteSprite();
+            _fDate->createSprite(dw, _fDate->fontHeight());
+        }
+        _fDate->fillSprite(config.theme.background);
+        _fDate->setTextColor(config.theme.date, config.theme.background);
+        _fDate->setTextDatum(lgfx::top_left);
+        _fDate->drawString(_tmp, 0, 0);
+        _fDate->pushSprite(dc.left, dc.top);
+    }
+#    endif
+}
+#endif
+
 void ClockWidget::_printClock(bool redraw) {
+#ifdef LAYOUT_F
+    if (!config.isScreensaver) {
+        _printClockF(redraw);
+        return;
+    }
+#endif
     if (!_spr || !_spr->getBuffer()) return;
 
     constexpr uint16_t dividerWidth = 5;
@@ -623,6 +687,19 @@ void ClockWidget::_reset() {
 }
 
 void ClockWidget::_clear() {
+#ifdef LAYOUT_F
+    if (!config.isScreensaver) {
+        if (_fSpr && _fSpr->getBuffer())
+            dsp.fillRect(dsp.width() - _clockConf.left - _fSpr->width(), _clockConf.top, _fSpr->width(), _fSpr->height(), config.theme.background);
+        if (_fDate && _fDate->getBuffer()) {
+            WidgetConfig dc;
+            memcpy_P(&dc, &dateConf, sizeof(WidgetConfig));
+            dsp.fillRect(dc.left, dc.top, _fDate->width(), _fDate->height(), config.theme.background);
+        }
+        _fMin = -1;
+        return;
+    }
+#endif
     _clearClock();
     if (_spr && _spr->getBuffer()) _spr->pushSprite(_clockleft, _config.top);
 }

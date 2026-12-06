@@ -3,6 +3,7 @@
 #include "vuWidget.h"
 #include "../../core/player.h"
 #include "../../core/fonts.h"
+#include "layoutF.h"
 #ifdef USE_BLUETOOTH
 #include "../../core/bluetooth.h"
 #endif
@@ -246,6 +247,10 @@ void VuWidget::_draw() {
         if (peakR > 0) peakR = (peakR > peak_decay_step) ? (peakR - peak_decay_step) : 0;
     }
 
+#ifdef LAYOUT_F
+    _drawF(measLpx, measRpx);
+    return;
+#endif
     /*************************************  A VU savok rajzolasa  ***************************************/
     if (_bidirectional) {
 #ifndef DSP_OLED
@@ -562,7 +567,43 @@ void VuWidget::loop() {
     }
 }
 
+#ifdef LAYOUT_F
+// (MB) UKLAD F: dwa pionowe slupki w lewym pasie. vuConf: width = wysokosc slupka, height = szerokosc, space = odstep.
+// Rysuje tylko zmiane (przyrost: kolor VU, spadek: kolor toru), bez sprite'a i bez wysylania calego slupka.
+void VuWidget::_barF(int16_t x, uint16_t v, uint16_t& shown) {
+    const int16_t  top = _vuConf.top;
+    const uint16_t H = _vuConf.width, W = _vuConf.height;
+    if (v > H) v = H;
+    if (shown == 0xFFFF) { // pelne rysowanie (nowy kolor pasa albo pierwszy raz)
+        if (H > v) dsp.fillRect(x, top, W, H - v, lfColors.track);
+        if (v) dsp.fillRect(x, top + H - v, W, v, lfColors.vu);
+    } else if (v > shown) {
+        dsp.fillRect(x, top + H - v, W, v - shown, lfColors.vu);
+    } else if (v < shown) {
+        dsp.fillRect(x, top + H - shown, W, shown - v, lfColors.track);
+    }
+    shown = v;
+}
+
+void VuWidget::_drawF(uint16_t l, uint16_t r) {
+    if (_fVer != lfVersion) {
+        _fVer = lfVersion;
+        _fL = _fR = 0xFFFF;
+    }
+    if (l == _fL && r == _fR) return;
+    dsp.startWrite();
+    _barF(_vuConf.left, l, _fL);
+    _barF(_vuConf.left + _vuConf.height + _vuConf.space, r, _fR);
+    dsp.endWrite();
+}
+#endif
+
 void VuWidget::_clear() {
+#ifdef LAYOUT_F
+    dsp.fillRect(_vuConf.left, _vuConf.top, _vuConf.height * 2 + _vuConf.space, _vuConf.width, lfColors.panel);
+    _fL = _fR = 0xFFFF;
+    return;
+#endif
 #ifndef DSP_OLED
     const int clearLabelHeight = max<int>(_vuConf.labelheight, _labelBoxHeight);
 

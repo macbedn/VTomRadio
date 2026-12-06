@@ -40,6 +40,9 @@ class ScrollWidget : public TextWidget {
     // (MB) wariant B: cały napis narysowany raz na długim pasku (PSRAM), w klatce kopiujemy tylko okienko
     LGFX_Sprite* _strip = nullptr;
     bool         _stripDirty = true;
+    uint8_t      _lines = 0; // (MB) >0: napis statyczny na tyle wierszy, bez przewijania
+    void         _drawStatic();
+    int          _fitPrefix(const char* s, int maxw, bool words);
 
     void _setTextParams();
     void _applyFont(LGFX_Sprite* s);

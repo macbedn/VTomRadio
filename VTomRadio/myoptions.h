@@ -145,6 +145,10 @@ Supported languages: HU, PL, NL, GR, DE, CZ, SK, EN, MK (UA Local/namedays/named
 /*----- Panel: http://<IP radia>/logos.html. Zakomentuj, żeby wyłączyć. -----*/
 #define STATION_LOGO
 
+/*----- (MB) UKLAD F (test): logo 128 w lewym pasie w kolorze logo, pionowy VU, napisy bez przewijania, -----*/
+/*----- zegar bez sekund. Zakomentuj, zeby wrocic do zwyklego ekranu. Wymaga STATION_LOGO. -----*/
+#define LAYOUT_F
+
 /*----- (MB) test: strona http://<IP radia>/cpu z obciazeniem rdzeni -----*/
 #define CPU_STATS
 

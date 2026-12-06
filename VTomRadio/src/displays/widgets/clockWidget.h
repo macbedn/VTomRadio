@@ -62,6 +62,13 @@ class ClockWidget : public Widget {
     uint16_t     _left();
     uint16_t     _top();
     void         _begin();
+#    ifdef LAYOUT_F
+    LGFX_Sprite* _fSpr = nullptr;
+    LGFX_Sprite* _fDate = nullptr;
+    const void*  _fFont = nullptr;
+    int16_t      _fMin = -1, _fHour = -1;
+    void         _printClockF(bool redraw);
+#    endif
 };
 
 #endif

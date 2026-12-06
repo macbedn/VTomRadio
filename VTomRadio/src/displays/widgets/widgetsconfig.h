@@ -18,6 +18,7 @@ struct ScrollConfig {
     uint16_t     startscrolldelay;
     uint8_t      scrolldelta;
     uint16_t     scrolltime;
+    uint8_t      lines; // (MB) 0 = przewijanie jak dawniej; 1-2 = bez przewijania, ucinanie "...", zawijanie na tyle wierszy
 };
 
 struct FillConfig {

@@ -5,6 +5,7 @@
 #    include "widgets.h"
 #    include "../../core/fonts.h"
 #    include "bitrate_layout.h"
+#    include "layoutF.h"
 
 BitrateWidget::~BitrateWidget() {
     if (_spr) {
@@ -107,6 +108,10 @@ void BitrateWidget::setBluetoothInfo(const char* codec) {
 
 void BitrateWidget::_draw() {
     if (!_active) return;
+#    ifdef LAYOUT_F
+    _drawF();
+    return;
+#    endif
 
     // Theme can change at runtime from the web editor. Keep widget colors in sync.
     _fgcolor = config.theme.bitrate;
@@ -299,6 +304,44 @@ void BitrateWidget::_draw() {
     //#endif
     */
 }
+
+#    ifdef LAYOUT_F
+// (MB) UKLAD F: kodek i kb/s zwyklym napisem w lewym pasie (bez ramki), kolory z logo.
+void BitrateWidget::loop() {
+    if (_active && _fVer != lfVersion) _draw();
+}
+
+void BitrateWidget::_drawF() {
+    _fVer = lfVersion;
+    _ensureSprite(LF_BR_W, LF_BR_H);
+    if (!_spr || !_spr->getBuffer()) return;
+    const char* fmt = "---";
+    switch (_format) {
+        case BF_MP3: fmt = "MP3"; break;
+        case BF_AAC: fmt = "AAC"; break;
+        case BF_FLAC: fmt = "FLAC"; break;
+        case BF_OGG: fmt = "OGG"; break;
+        case BF_WAV: fmt = "WAV"; break;
+        case BF_VOR: fmt = "VORBIS"; break;
+        case BF_OPU: fmt = "OPUS"; break;
+        default: break;
+    }
+    if (_bluetooth) fmt = _btCodec;
+    _spr->fillSprite(lfColors.panel);
+    _spr->setTextDatum(lgfx::bottom_left);
+    _spr->setTextColor(lfColors.text, lfColors.panel);
+    if (font_vlw_14) _spr->loadFont(font_vlw_14);
+    _spr->setTextSize(1);
+    if (_bitrate && !_bluetooth) {
+        snprintf(_buf, sizeof(_buf), "%u kb/s", (unsigned)_bitrate);
+        _spr->drawString(_buf, 0, LF_BR_H);
+    }
+    if (font_vlw_18) _spr->loadFont(font_vlw_18);
+    _spr->drawString(fmt, 0, LF_BR_H - 18);
+    _spr->unloadFont();
+    _spr->pushSprite(_box.left, _box.top);
+}
+#    endif
 
 void BitrateWidget::_clear() {
     if (_spr) {

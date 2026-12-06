@@ -22,6 +22,11 @@ class StationLogoWidget : public Widget {
 
   private:
     void _refresh(bool force);
+#    ifdef LAYOUT_F
+#        define LF_LOGO 128
+    void      _drawPanelF();
+    uint16_t* _big = nullptr; // logo 128x128 (PSRAM)
+#    endif
 
     ImageWidgetConfig _cfg;
     uint16_t*         _buf = nullptr;

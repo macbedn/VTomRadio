@@ -27,6 +27,7 @@ void ScrollWidget::init(const char* separator, ScrollConfig conf, uint16_t fgcol
     _scrolldelta = conf.scrolldelta;
     _scrolltime = conf.scrolltime;
     _width = conf.width;
+    _lines = conf.lines;
 
     _spr = new LGFX_Sprite(&dsp);
     _spr->setColorDepth(16);
@@ -39,10 +40,11 @@ void ScrollWidget::init(const char* separator, ScrollConfig conf, uint16_t fgcol
     _textheight = _spr->fontHeight();
 
     // 3. CSAK MOST hozzuk létre a Sprite-ot a pontos mérettel
-    if (!_spr->createSprite(_width, _textheight)) {
+    const uint16_t sprH = _lines > 1 ? _textheight * _lines : _textheight; // (MB) wiele wierszy: wyzszy sprite
+    if (!_spr->createSprite(_width, sprH)) {
         // Ha PSRAM-ba nem sikerült, megpróbáljuk belső RAM-ba
         _spr->setPsram(false);
-        _spr->createSprite(_width, _textheight);
+        _spr->createSprite(_width, sprH);
     }
 
     _scrollOffset = 0;
@@ -107,7 +109,7 @@ void ScrollWidget::setFontBySize(uint8_t size) {
     _textwidth = _spr->textWidth(_text);
     int sepW = _spr->textWidth(_sep);
     _fullWidth = _textwidth + sepW;
-    _doscroll = (_textwidth > _width);
+    _doscroll = !_lines && (_textwidth > _width);
     _freeStrip(); // (MB) nowa czcionka = pasek do narysowania od nowa
     _scrollOffset = 0;
     _scrollState = SCROLL_WAIT_START;
@@ -123,7 +125,7 @@ void ScrollWidget::setText(const char* txt) {
     _textwidth = _spr->textWidth(_text);
     int sepW = _spr->textWidth(_sep);
     _fullWidth = _textwidth + sepW;
-    _doscroll = (_textwidth > _width);
+    _doscroll = !_lines && (_textwidth > _width);
     // (MB) nowy tekst: pasek narysuje się przy pierwszym kroku przewijania; krótki tekst nie potrzebuje paska
     if (_doscroll) _stripDirty = true;
     else _freeStrip();
@@ -200,6 +202,10 @@ void ScrollWidget::_clear() {
 
 void ScrollWidget::_draw() {
     if (!_active || _locked || !_spr || _spr->width() <= 0) return;
+    if (_lines) { // (MB) napis statyczny: bez przewijania
+        _drawStatic();
+        return;
+    }
     //  --- 1. ESET: NINCS GÖRGETÉS (Rövid szöveg) ---
     if (!_doscroll) {
         _spr->fillSprite(_bgcolor);
@@ -310,6 +316,64 @@ void ScrollWidget::_reset() {
     _scrollOffset = 0;
     _scrollState = SCROLL_WAIT_START;
     if (_spr && _spr->width() > 0) _spr->fillSprite(_bgcolor);
+}
+
+// (MB) Ile bajtow poczatku napisu miesci sie w maxw px. words: koniec na spacji (gdy sie da).
+// Tnie tylko na granicy znaku UTF-8.
+int ScrollWidget::_fitPrefix(const char* s, int maxw, bool words) {
+    const int n = strlen(s);
+    char      tmp[160];
+    int       best = 0, bestWord = 0;
+    for (int i = 1; i <= n && i < (int)sizeof(tmp); i++) {
+        if (i < n && (s[i] & 0xC0) == 0x80) continue; // srodek znaku UTF-8
+        memcpy(tmp, s, i);
+        tmp[i] = 0;
+        if (_spr->textWidth(tmp) > maxw) break;
+        best = i;
+        if (i == n || s[i] == ' ') bestWord = i;
+    }
+    return (words && bestWord > 0) ? bestWord : best;
+}
+
+// (MB) Napis bez przewijania: 1 wiersz albo zawijanie na _lines wierszy, nadmiar uciety "...".
+void ScrollWidget::_drawStatic() {
+    _spr->fillSprite(_bgcolor);
+    const char* p = _text;
+    char        line[160];
+    for (uint8_t ln = 0; ln < _lines && *p; ln++) {
+        while (*p == ' ') p++;
+        const bool last = (ln == _lines - 1);
+        int        len = strlen(p);
+        if (_spr->textWidth(p) > _width) {
+            if (last) {
+                const int dots = _spr->textWidth("...");
+                len = _fitPrefix(p, _width - dots, false);
+                while (len > 0 && p[len - 1] == ' ') len--;
+                if (len > (int)sizeof(line) - 4) len = sizeof(line) - 4;
+                memcpy(line, p, len);
+                strcpy(line + len, "...");
+            } else {
+                len = _fitPrefix(p, _width, true);
+                if (len <= 0) len = 1;
+                if (len > (int)sizeof(line) - 1) len = sizeof(line) - 1;
+                memcpy(line, p, len);
+                line[len] = 0;
+            }
+        } else {
+            if (len > (int)sizeof(line) - 1) len = sizeof(line) - 1;
+            memcpy(line, p, len);
+            line[len] = 0;
+        }
+        int16_t x = 0;
+        const int w = _spr->textWidth(line);
+        if (_config.align == WA_CENTER) x = (_width - w) / 2;
+        else if (_config.align == WA_RIGHT) x = _width - w;
+        _spr->setCursor(x, ln * _textheight);
+        _spr->print(line);
+        p += strlen(line) - (strstr(line, "...") && last ? 3 : 0);
+        if (last) break;
+    }
+    _spr->pushSprite(_config.left, _config.top);
 }
 
 // (MB) Wariant B: przygotuj długi pasek z całym napisem i separatorem (rysowany raz na zmianę tekstu)

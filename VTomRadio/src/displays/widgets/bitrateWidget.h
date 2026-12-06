@@ -22,6 +22,11 @@ class BitrateWidget : public Widget {
     void setInfo(BitrateFormat format, uint16_t bitrate);
     void setBluetoothInfo(const char* codec);
     void refresh();
+#    ifdef LAYOUT_F
+#        define LF_BR_W 76
+#        define LF_BR_H 42
+    void loop() override;
+#    endif
 
   protected:
     LGFX_Sprite* _spr = nullptr;
@@ -41,6 +46,10 @@ class BitrateWidget : public Widget {
 
     void _draw();
     void _clear();
+#    ifdef LAYOUT_F
+    uint32_t _fVer = 0;
+    void     _drawF();
+#    endif
 };
 
 #endif

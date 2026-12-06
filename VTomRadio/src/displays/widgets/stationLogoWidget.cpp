@@ -5,6 +5,7 @@
 #    include "stationLogoWidget.h"
 #    include "../../core/config.h"
 #    include "../../core/stationlogo.h"
+#    include "layoutF.h"
 
 // Zaokrąglone rogi jak ramka ikony kodeka (bitrateConf: promień 4 px). Narożne piksele poza łukiem dostają kolor tła.
 #    define SLOGO_RADIUS 4
@@ -25,14 +26,58 @@ StationLogoWidget::StationLogoWidget(const ImageWidgetConfig& cfg) : _cfg(cfg) {
     Widget::init({_cfg.left, _cfg.top, 0, WA_LEFT}, 0, config.theme.background);
     _width = _backMove.width = SLOGO_W;
     _buf = (uint16_t*)ps_malloc(SLOGO_BYTES);
+#    ifdef LAYOUT_F
+    _locked = false; // w ukladzie F logo jest zawsze, imieniny ida do wiersza pogody
+    _big = (uint16_t*)ps_malloc(LF_LOGO * LF_LOGO * 2);
+#    else
     _locked = config.store.nameday;
+#    endif
 }
 
 StationLogoWidget::~StationLogoWidget() {
     if (_buf) free(_buf);
+#    ifdef LAYOUT_F
+    if (_big) free(_big);
+#    endif
 }
 
+#    ifdef LAYOUT_F
+// (MB) Logo 64x64 powiekszone 2x (kazdy piksel 2x2) do 128x128, rogi zaokraglone w kolorze pasa.
+static void lfScaleLogo(const uint16_t* src, uint16_t* dst, uint16_t bg) {
+    for (int y = 0; y < LF_LOGO; y++) {
+        const uint16_t* s = src + (y >> 1) * SLOGO_W;
+        uint16_t*       d = dst + y * LF_LOGO;
+        for (int x = 0; x < LF_LOGO; x++) d[x] = s[x >> 1];
+    }
+    const int r = 10;
+    for (int y = 0; y < r; y++)
+        for (int x = 0; x < r; x++) {
+            const float dx = r - x - 0.5f, dy = r - y - 0.5f;
+            if (dx * dx + dy * dy <= (float)(r * r)) continue;
+            dst[y * LF_LOGO + x] = bg;
+            dst[y * LF_LOGO + (LF_LOGO - 1 - x)] = bg;
+            dst[(LF_LOGO - 1 - y) * LF_LOGO + x] = bg;
+            dst[(LF_LOGO - 1 - y) * LF_LOGO + (LF_LOGO - 1 - x)] = bg;
+        }
+}
+
+// Caly lewy pas: tlo w kolorze logo + logo. VU i kodek rysuja sie po zmianie lfVersion.
+void StationLogoWidget::_drawPanelF() {
+    dsp.fillRect(0, 0, LF_PANEL_W, dsp.height(), lfColors.panel);
+    if (_has && _big) {
+        lfScaleLogo(_buf, _big, lfColors.panel);
+        dsp.pushImage(_config.left, _config.top, LF_LOGO, LF_LOGO, reinterpret_cast<const lgfx::rgb565_t*>(_big));
+    } else {
+        dsp.fillRoundRect(_config.left, _config.top, LF_LOGO, LF_LOGO, 10, lfColors.track); // brak logo: pusty kafelek
+    }
+    lfVersion++;
+}
+#    endif
+
 void StationLogoWidget::syncNameday(bool beforeBitrate) {
+#    ifdef LAYOUT_F
+    return;
+#    endif
     const bool hide = config.store.nameday;
     if (beforeBitrate) {
         if (hide && !_locked) lock(true); // czyści pole, zanim kodek narysuje się szeroko
@@ -44,6 +89,10 @@ void StationLogoWidget::syncNameday(bool beforeBitrate) {
 
 void StationLogoWidget::loop() {
     if (!_active) return;
+#    ifdef LAYOUT_F
+    _refresh(false);
+    return;
+#    endif
     // imieniny przełączone poza ekranem odtwarzania: wyrównaj stan (REFRESHNAMEDAY przychodzi tylko w PLAYER)
     const bool hide = config.store.nameday;
     if (hide != _locked) lock(hide);
@@ -84,6 +133,12 @@ void StationLogoWidget::_refresh(bool force) {
         _key = key;
         const bool had = _has;
         _has = key && _buf && stationLogo.load(key, _buf);
+#    ifdef LAYOUT_F
+        if (_has) lfColorsFromLogo(_buf, SLOGO_W, SLOGO_H);
+        else lfColorsDefault();
+        _draw();
+        return;
+#    endif
         if (_has) slRoundCorners(_buf, config.theme.background);
         if (_has || had || force) _draw();
     }
@@ -95,6 +150,10 @@ void StationLogoWidget::_draw() {
         _refresh(true); // pierwsze rysowanie: najpierw wczytaj logo (_refresh woła _draw)
         return;
     }
+#    ifdef LAYOUT_F
+    _drawPanelF();
+    return;
+#    endif
     if (!_has) {
         _clear();
         return;
@@ -102,6 +161,12 @@ void StationLogoWidget::_draw() {
     dsp.pushImage(_config.left, _config.top, SLOGO_W, SLOGO_H, reinterpret_cast<const lgfx::rgb565_t*>(_buf));
 }
 
-void StationLogoWidget::_clear() { dsp.fillRect(_config.left, _config.top, SLOGO_W, SLOGO_H, config.theme.background); }
+void StationLogoWidget::_clear() {
+#    ifdef LAYOUT_F
+    dsp.fillRect(0, 0, LF_PANEL_W, dsp.height(), config.theme.background);
+    return;
+#    endif
+    dsp.fillRect(_config.left, _config.top, SLOGO_W, SLOGO_H, config.theme.background);
+}
 
 #endif

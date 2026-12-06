@@ -68,6 +68,12 @@ class VuWidget : public Widget {
 
     void _draw();
     void _clear();
+#    ifdef LAYOUT_F
+    uint32_t _fVer = 0;
+    uint16_t _fL = 0xFFFF, _fR = 0xFFFF;
+    void     _drawF(uint16_t l, uint16_t r);
+    void     _barF(int16_t x, uint16_t v, uint16_t& shown);
+#    endif
   #    if !defined(DSP_OLED)
     void _recreateSprite();
   #    endif

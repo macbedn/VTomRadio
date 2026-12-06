@@ -90,6 +90,7 @@ class Display {
     void    _volume();
     void    _title();
     void    _station();
+    void    _setIpText(); // (MB)
     void    _channel();
     void    _drawNextStationNum(uint16_t num);
     void    _createDspTask();

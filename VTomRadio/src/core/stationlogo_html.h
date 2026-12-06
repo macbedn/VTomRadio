@@ -142,11 +142,11 @@ $('file').onchange=async()=>{const f=$('file').files[0];const it=shown();if(!f||
   // pomniejszanie stopniami (lepsza jakość niż jednym skokiem)
   let src=im,sw=w,sh=h;
   const S=SLW;
-  while(Math.max(sw,sh)>2*S){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw/2));c.height=Math.max(1,Math.round(sh/2));
+  while(Math.min(sw,sh)>2*S){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw/2));c.height=Math.max(1,Math.round(sh/2));
    const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(src,0,0,c.width,c.height);src=c;sw=c.width;sh=c.height;}
   const c=document.createElement('canvas');c.width=S;c.height=S;const x=c.getContext('2d');
   x.fillStyle=bg;x.fillRect(0,0,S,S);x.imageSmoothingQuality='high';
-  const s=Math.min(S/sw,S/sh),tw=Math.round(sw*s),th=Math.round(sh*s);
+  const s=Math.max(S/sw,S/sh),tw=Math.round(sw*s),th=Math.round(sh*s);
   x.drawImage(src,Math.floor((S-tw)/2),Math.floor((S-th)/2),tw,th);
   const p=x.getImageData(0,0,S,S).data;const out=new Uint16Array(S*S);
   for(let i=0;i<S*S;i++){const r=p[i*4],g=p[i*4+1],b=p[i*4+2];out[i]=((r&0xF8)<<8)|((g&0xFC)<<3)|(b>>3);}

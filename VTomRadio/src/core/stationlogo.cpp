@@ -958,11 +958,11 @@ static String slUrlEncode(const char* s) {
 }
 
 // Adres obrazka przez wsrv.nl (darmowy serwis zmniejszania obrazków), po zwykłym http.
-// fit=inside: proporcje bez zmian; we: bez powiększania (mała ikona zostaje mała i zasady 48 px działają jak dawniej).
+// fit=outside: proporcje bez zmian, krotszy bok 256 px (radio wycina z niego kwadrat); we: bez powiększania (mała ikona zostaje mała i zasady 48 px działają jak dawniej).
 // SVG nie ma własnego rozmiaru w pikselach, więc bez "we".
 static bool slEndsWithExt(const char* url, const char* ext);
 static String slWsrvUrl(const char* src) {
-    String u = String("http://wsrv.nl/?url=") + slUrlEncode(src) + "&w=256&h=256&fit=inside&output=png";
+    String u = String("http://wsrv.nl/?url=") + slUrlEncode(src) + "&w=256&h=256&fit=outside&output=png";
     if (!slEndsWithExt(src, ".svg")) u += "&we";
     return u;
 }
@@ -1423,7 +1423,7 @@ static uint8_t slConvert(const uint8_t* d, size_t len, uint16_t bg, uint16_t* ou
     if (min(w, h) < SL_MIN_SIDE) return SLR_SMALL;
     if ((float)max(w, h) / (float)min(w, h) > SL_MAX_ASPECT) return SLR_ASPECT;
 
-    const float s = min(1.0f, (float)SL_DECODE_MAX / (float)max(w, h));
+    const float s = min(1.0f, (float)SL_DECODE_MAX / (float)min(w, h)); // (MB) krotszy bok: z niego jest wycinany kwadrat
     const int   dw = max(1, (int)(w * s + 0.5f));
     const int   dh = max(1, (int)(h * s + 0.5f));
 
@@ -1438,15 +1438,10 @@ static uint8_t slConvert(const uint8_t* d, size_t len, uint16_t bg, uint16_t* ou
         return SLR_DECODE;
     }
 
-    // rozmiar w polu 64x64 z zachowaniem proporcji
-    int tw, th;
-    if (w >= h) {
-        tw = SLOGO_W;
-        th = max(1, (int)((float)SLOGO_H * h / w + 0.5f));
-    } else {
-        th = SLOGO_H;
-        tw = max(1, (int)((float)SLOGO_W * w / h + 0.5f));
-    }
+    // (MB) logo nie-kwadratowe: wycinamy srodkowy kwadrat (nadmiar z bokow albo z gory i dolu odpada), cale pole wypelnione
+    const int tw = SLOGO_W, th = SLOGO_H;
+    const int cs = min(dw, dh);                         // bok wycinanego kwadratu w obrazku zdekodowanym
+    const int cx0 = (dw - cs) / 2, cy0 = (dh - cs) / 2; // jego lewy gorny rog
 
     const size_t accN = (size_t)tw * th;
     uint32_t*    acc = (uint32_t*)ps_calloc(accN * 4, sizeof(uint32_t)); // r,g,b,n
@@ -1458,11 +1453,11 @@ static uint8_t slConvert(const uint8_t* d, size_t len, uint16_t bg, uint16_t* ou
         return SLR_MEMORY;
     }
     // (MB) każde pole celu = średnia z prostokąta źródła; przy powiększaniu prostokąt ma 1 piksel
-    for (int sy = 0; sy < dh; sy++) {
-        spr.readRect(0, sy, dw, 1, row); // LovyanGFX oddaje tu bajty zamienione (swap565)
-        const int ty0 = sy * th / dh, ty1 = max(ty0 + 1, (sy + 1) * th / dh);
-        for (int sx = 0; sx < dw; sx++) {
-            const int tx0 = sx * tw / dw, tx1 = max(tx0 + 1, (sx + 1) * tw / dw);
+    for (int sy = 0; sy < cs; sy++) {
+        spr.readRect(cx0, cy0 + sy, cs, 1, row); // LovyanGFX oddaje tu bajty zamienione (swap565)
+        const int ty0 = sy * th / cs, ty1 = max(ty0 + 1, (sy + 1) * th / cs);
+        for (int sx = 0; sx < cs; sx++) {
+            const int tx0 = sx * tw / cs, tx1 = max(tx0 + 1, (sx + 1) * tw / cs);
             int       pr, pg, pb;
             rgbOf(__builtin_bswap16(row[sx]), pr, pg, pb);
             for (int ty = ty0; ty < ty1 && ty < th; ty++)

@@ -15,6 +15,9 @@ class ClockWidget : public Widget {
     using Widget::init;
     void            init(WidgetConfig wconf, uint16_t fgcolor, uint16_t bgcolor);
     void            draw(bool force = false);
+#    ifdef LAYOUT_F
+    void            lfRedraw(); // (MB) uklad F: zegar od nowa (np. po glosnosci w jego miejscu)
+#    endif
     uint8_t         textsize() { return _config.textsize; }
     void            clear() { _clearClock(); if (_spr && _spr->getBuffer()) _spr->pushSprite(_clockleft, _config.top); }
     inline uint16_t dateSize() { return _space + _dateheight; }

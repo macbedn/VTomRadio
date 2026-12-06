@@ -41,7 +41,10 @@ class ScrollWidget : public TextWidget {
     LGFX_Sprite* _strip = nullptr;
     bool         _stripDirty = true;
     uint8_t      _lines = 0; // (MB) >0: napis statyczny na tyle wierszy, bez przewijania
+    uint8_t      _smallsize = 0; // (MB) mniejsza czcionka dla dlugiego napisu (2 wiersze)
+    uint16_t     _smallH = 0;    // (MB) wysokosc wiersza mniejszej czcionki
     void         _drawStatic();
+    void         _drawLines(uint8_t lines, uint16_t lineH, uint16_t y0);
     int          _fitPrefix(const char* s, int maxw, bool words);
 
     void _setTextParams();

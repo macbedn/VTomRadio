@@ -16,10 +16,11 @@ struct Reading {
     int   humidity;
     int   windDeg;
     int   code;
+    int   isDay; // (MB) 1 = dzien, 0 = noc (ikona slonca albo ksiezyca)
 };
 
 // The "current" query fields that parse() reads.
-constexpr const char CURRENT_FIELDS[] = "temperature_2m,relative_humidity_2m,apparent_temperature,pressure_msl,wind_speed_10m,wind_direction_10m,weather_code";
+constexpr const char CURRENT_FIELDS[] = "temperature_2m,relative_humidity_2m,apparent_temperature,pressure_msl,wind_speed_10m,wind_direction_10m,weather_code,is_day";
 
 // Maps a WMO weather code to an index of the localized description table, -1 if unknown.
 constexpr int descIndex(int code) {
@@ -85,6 +86,8 @@ inline bool parse(const char* response, Reading& r) {
     r.humidity = (int)(hum + 0.5);
     r.windDeg = (int)deg;
     r.code = (int)code;
+    double day;
+    r.isDay = readNumber(cur, "is_day", day) ? (int)day : 1;
     return true;
 }
 

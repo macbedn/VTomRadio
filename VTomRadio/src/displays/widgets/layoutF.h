@@ -25,4 +25,12 @@ bool lfColorsFromLogo(const uint16_t* px, int w, int h);
 // Kolory bez logo (brak logo stacji). Zwraca true, gdy sie zmienily.
 bool lfColorsDefault();
 
+// Ikona pogody (kod WMO z open-meteo, -1 = jeszcze brak danych) w wierszu pogody.
+#    define LF_WICON_W 30
+#    define LF_WICON_H 24
+extern volatile int16_t lfWeatherCode;
+extern volatile uint8_t lfWeatherDay;
+// Rysuje ikone LF_WICON_W x LF_WICON_H w (x, y) na tle bg; bez danych: samo tlo.
+void lfDrawWeatherIcon(int x, int y, uint16_t bg);
+
 #endif

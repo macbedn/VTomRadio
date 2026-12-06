@@ -91,6 +91,13 @@ class Display {
     void    _title();
     void    _station();
     void    _setIpText(); // (MB)
+#    ifdef LAYOUT_F
+    bool    _lfNdShown = false;  // (MB) wiersz informacji pokazuje imieniny (a nie pogode)
+    bool    _lfVolShown = false; // (MB) glosnosc narysowana w miejscu zegara
+    void    _lfInfoRow(bool force);
+    void    _lfWeatherIcon();
+    void    _lfVolDraw();
+#    endif
     void    _channel();
     void    _drawNextStationNum(uint16_t num);
     void    _createDspTask();

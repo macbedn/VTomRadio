@@ -136,15 +136,28 @@ const FillConfig    updBarConf    PROGMEM = {{40, 120, 0, WA_LEFT}, 400, 32, tru
 #define LF_COL      178
 #define LF_COLW     286
 #define HIDE_HEAPBAR
-const ScrollConfig metaConf       PROGMEM = {{ 226, 48, 24, WA_LEFT }, 140, false, 238, 0, 0, 0, 1 };
-const ScrollConfig title1Conf     PROGMEM = {{ LF_COL, 92, 26, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 1 };
-const ScrollConfig title2Conf     PROGMEM = {{ LF_COL, 128, 22, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 2 };
-const ScrollConfig weatherConf    PROGMEM = {{ LF_COL, 190, 16, WA_LEFT }, 300, false, LF_COLW, 0, 0, 0, 1 };
+// nazwa stacji: krotka 1 wiersz czcionka 26, dluga 2 wiersze czcionka 20 (wysokosc 48)
+const ScrollConfig metaConf       PROGMEM = {{ 226, 40, 26, WA_LEFT }, 140, false, 238, 0, 0, 0, 1, 20 };
+const ScrollConfig title1Conf     PROGMEM = {{ LF_COL, 94, 26, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 1 };
+const ScrollConfig title2Conf     PROGMEM = {{ LF_COL, 130, 24, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 2 };
+// wiersz informacji (y 196): ikona pogody + tekst pogody albo imieniny; oba wlaczone = na zmiane
+#define LF_INFO_TOP 196
+#define LF_INFO_MS  8000
+const ScrollConfig weatherConf    PROGMEM = {{ LF_COL + 36, LF_INFO_TOP + 1, 18, WA_LEFT }, 300, false, LF_COLW - 36, 0, 0, 0, 1 };
 const textBoxConfig ipBoxConf     PROGMEM = {208, 8, 180, 24, 16, WA_LEFT, 0, 0, true, 0, 0};
-const textBoxConfig chBoxConf     PROGMEM = {LF_COL, 50, 40, 26, 16, WA_CENTER, 0, 5, true, 0, 0};
+const textBoxConfig chBoxConf     PROGMEM = {LF_COL, 51, 40, 26, 16, WA_CENTER, 0, 5, true, 0, 0};
 const WidgetConfig clockConf      PROGMEM = {16, 236, 2, WA_RIGHT,};
 const WidgetConfig dateConf       PROGMEM = { LF_COL, 290, 16, WA_LEFT };
-const NamedayWidgetConfig namedayConf    PROGMEM = { LF_COL, 186, LF_COLW, 44, 14, 16, WA_LEFT};
+const NamedayWidgetConfig namedayConf    PROGMEM = { LF_COL, LF_INFO_TOP, LF_COLW, 24, 16, 18, WA_LEFT};
+// glosnosc w miejscu zegara (y 232-310): podpis i pasek z lewej, liczba czcionka zegara z prawej
+#define LF_VOL_TOP    232
+#define LF_VOL_H      78
+#define LF_VOL_NUM_Y  4
+#define LF_VOL_LBL_Y  16
+#define LF_VOL_BAR_Y  42
+#define LF_VOL_BAR_H  14
+// wpisywanie numeru stacji: nazwa wybieranej stacji na srodku pod paskiem stanu
+#define LF_DLG_META_TOP 62
 const VolumeWidgetConfig volConf PROGMEM = {394, 8, 70, 24, 13, 2, 1, 10, 12, 16, 3, 0};
 const WifiWidgetConfig wifiConf PROGMEM = {LF_COL, 8, 24, 24, nullptr, nullptr, nullptr, nullptr};
 const BitrateBoxConfig bitrateConf PROGMEM = {144 - LF_BR_W, 262, 14, WA_RIGHT, 0, 0, false, 0, 0, 64};

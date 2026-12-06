@@ -11,6 +11,7 @@
 #include "../displays/tools/language.h"
 #include "../pluginsManager/pluginsManager.h"
 #include "weather_open_meteo.h"
+#include "../displays/widgets/layoutF.h"
 #if DSP_MODEL == DSP_DUMMY
 #    define DUMMYDISPLAY
 #endif
@@ -517,6 +518,10 @@ bool _getWeather() {
 #        else
                             sprintf(timekeeper.weatherBuf, LANG::weatherFmt, desc, tempf, press, hum);
 #        endif
+#    endif
+#    ifdef LAYOUT_F
+                            lfWeatherCode = w.code; // (MB) uklad F: ikona pogody
+                            lfWeatherDay = w.isDay;
 #    endif
                             display.putRequest(NEWWEATHER);
                         } else {

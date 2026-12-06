@@ -1,7 +1,7 @@
 #include "Arduino.h"
 #include "../displays/widgets/layoutF.h"
 #ifdef LAYOUT_F
-#    define LF_WEATHER_OFF config.store.nameday // (MB) uklad F: imieniny zajmuja wiersz pogody
+#    define LF_WEATHER_OFF _lfNdShown // (MB) uklad F: imieniny i pogoda dziela jeden wiersz
 #else
 #    define LF_WEATHER_OFF false
 #endif
@@ -267,7 +267,11 @@ void Display::_buildPager() {
 #    endif
 
     _chbox = new textBoxWidget(chBoxConf, 12, false, config.theme.ch, config.theme.ch_bg, config.theme.ch_border);
+#    ifdef LAYOUT_F
+    if (_chbox) { pages[PG_PLAYER]->addWidget(_chbox); } // (MB) uklad F: numer obecnej stacji tylko na ekranie glownym
+#    else
     if (_chbox) { _footer->addWidget(_chbox); }
+#    endif
     if (_volwidget) { _footer->addWidget(_volwidget); }
     if (_ipbox) { _footer->addWidget(_ipbox); }
     if (_btwidget) { _footer->addWidget(_btwidget); }
@@ -310,6 +314,9 @@ void Display::_buildPager() {
     if (_metabackground) { pages[PG_DIALOG]->addWidget(_metabackground); }
     pages[PG_DIALOG]->addWidget(_meta);
     pages[PG_DIALOG]->addWidget(_nums);
+#    ifdef LAYOUT_F
+    pages[PG_DIALOG]->addWidget(_clock); // (MB) uklad F: zegar zostaje przy wpisywaniu numeru
+#    endif
     pages[PG_DIALOG]->addPage(_footer);
     pages[PG_PLAYLIST]->addWidget(_plcurrent); // scrollwidget
     pages[PG_PLAYLIST]->addWidget(_plwidget);
@@ -387,11 +394,94 @@ void Display::_start() {
     pm.on_display_player();
 } // _start vége
 
+#    ifdef LAYOUT_F
+// (MB) Uklad F: jeden wiersz na pogode i imieniny. Wlaczone oba: na zmiane co LF_INFO_MS.
+void Display::_lfInfoRow(bool force) {
+    static uint32_t lastSwap = 0;
+    const bool      w = config.store.showweather;
+#        ifdef NAMEDAYS_FILE
+    const bool n = config.store.nameday;
+#        else
+    const bool n = false;
+#        endif
+    bool want = n && !w;
+    if (w && n) {
+        want = _lfNdShown;
+        if (millis() - lastSwap >= LF_INFO_MS) {
+            lastSwap = millis();
+            if (!force) want = !want;
+        }
+    }
+    if (!force && want == _lfNdShown) return;
+    _lfNdShown = want;
+    if (want) { // imieniny
+        if (_weather) _weather->lock(true);
+        dsp.fillRect(LF_COL, LF_INFO_TOP, LF_WICON_W, LF_WICON_H, config.theme.background);
+#        ifdef NAMEDAYS_FILE
+        if (_namedaywidget) _namedaywidget->lock(false);
+#        endif
+    } else { // pogoda albo nic
+#        ifdef NAMEDAYS_FILE
+        if (_namedaywidget) _namedaywidget->lock(true);
+#        endif
+        if (_weather) _weather->lock(!w);
+        if (w) _lfWeatherIcon();
+        else dsp.fillRect(LF_COL, LF_INFO_TOP, LF_WICON_W, LF_WICON_H, config.theme.background);
+    }
+}
+
+void Display::_lfWeatherIcon() {
+    lfDrawWeatherIcon(LF_COL, LF_INFO_TOP, config.theme.background);
+}
+
+// (MB) Uklad F: glosnosc w miejscu zegara: duza liczba czcionka zegara i pasek segmentow w kolorze z logo.
+void Display::_lfVolDraw() {
+    static LGFX_Sprite* spr = nullptr;
+    if (!spr) {
+        spr = new LGFX_Sprite(&dsp);
+        spr->setColorDepth(16);
+        spr->setPsram(true);
+        if (!spr->createSprite(LF_COLW, LF_VOL_H)) {
+            delete spr;
+            spr = nullptr;
+            return;
+        }
+    }
+    const uint16_t bg = config.theme.background;
+    spr->fillSprite(bg);
+    const uint8_t vol = config.store.volume;
+    char          t[6];
+    snprintf(t, sizeof(t), "%u", vol);
+    if (font_vlw_clock) spr->loadFont((const uint8_t*)font_vlw_clock);
+    else spr->setTextSize(4);
+    spr->setTextColor(lfColors.vu, bg);
+    spr->setTextDatum(lgfx::top_right);
+    const int nx = LF_COLW - spr->textWidth("88") - 14; // lewa krawedz liczby (stala, zeby pasek nie skakal)
+    spr->drawString(t, LF_COLW, LF_VOL_NUM_Y);
+    spr->unloadFont();
+    // podpis i pasek segmentow (0..21 jak w odtwarzaczu)
+    if (font_vlw_16) spr->loadFont(font_vlw_16);
+    spr->setTextDatum(lgfx::top_left);
+    spr->setTextColor(config.theme.title2, bg);
+    spr->drawString(player.isMuted() ? "Wyciszone" : "Głośność", 0, LF_VOL_LBL_Y);
+    spr->unloadFont();
+    const int segs = 21, gap = 2;
+    const int segw = (nx - (segs - 1) * gap) / segs;
+    for (int i = 0; i < segs; i++) {
+        spr->fillRect(i * (segw + gap), LF_VOL_BAR_Y, segw, LF_VOL_BAR_H, i < vol ? lfColors.vu : lfColors.track);
+    }
+    spr->pushSprite(LF_COL, LF_VOL_TOP);
+}
+#    endif
+
 void Display::_showDialog(const char* title) {
     dsp.setScrollId(NULL);
     _pager->setPage(pages[PG_DIALOG]);
 #    ifdef META_MOVE
     _meta->moveTo(metaMove);
+#    endif
+#    ifdef LAYOUT_F
+    _meta->moveTo({(uint16_t)((dsp.width() - metaConf.width) / 2), LF_DLG_META_TOP, (int16_t)metaConf.width}); // (MB) nazwa na srodku
 #    endif
     _meta->setAlign(WA_CENTER);
     _meta->setText(title);
@@ -433,7 +523,19 @@ void Display::_swichMode(displayMode_e newmode) {
 #    endif
     _mode = newmode;
     dsp.setScrollId(NULL);
+#    ifdef LAYOUT_F
+    const bool lfVolWas = _lfVolShown; // (MB) glosnosc byla w miejscu zegara (a nie na osobnym ekranie)
+    _lfVolShown = false;
+#    endif
     if (newmode == PLAYER) {
+#    ifdef LAYOUT_F
+        if (prevMode == VOL && lfVolWas) {
+            // (MB) uklad F: po glosnosci wraca tylko zegar, reszta ekranu nie byla ruszana
+            dsp.fillRect(LF_COL, LF_VOL_TOP, LF_COLW, LF_VOL_H, config.theme.background);
+            _clock->lfRedraw();
+            numOfNextStation = 0;
+        } else {
+#    endif
         if (prevMode == NUMBERS) {
             purgeQueuedRequestType(NEXTSTATION);
             purgeQueuedRequestType(NEWTITLE); // Clear stale title updates to avoid delayed metadata display
@@ -451,6 +553,11 @@ void Display::_swichMode(displayMode_e newmode) {
         putRequest(DBITRATE);
         config.setDspOn(config.store.dspon, false);
         pm.on_display_player();
+#    ifdef LAYOUT_F
+        _meta->moveTo({metaConf.widget.left, metaConf.widget.top, (int16_t)metaConf.width}); // (MB) nazwa wraca na miejsce
+        _lfInfoRow(true);
+        }
+#    endif
     }
 
     if (newmode == SCREENSAVER || newmode == SCREENBLANK) {
@@ -469,6 +576,12 @@ void Display::_swichMode(displayMode_e newmode) {
 #    endif
     }
 
+#    ifdef LAYOUT_F
+    if (newmode == VOL && prevMode == PLAYER) { // (MB) uklad F: glosnosc w miejscu zegara, bez zmiany ekranu
+        _lfVolShown = true;
+        _lfVolDraw();
+    } else
+#    endif
     if (newmode == VOL) {
 #    ifndef HIDE_IP
         _showDialog(LANG::const_DlgVolume);
@@ -697,6 +810,7 @@ void Display::loop() {
             if (_meta) _meta->setColors(lfColors.vu, config.theme.background);
             if (_chbox) _chbox->setColors(lfColors.vu, lfColors.panel, lfColors.panel);
         }
+        if (_playerWidgetsReady && _mode == PLAYER) _lfInfoRow(false);
     }
 #    endif
     static uint32_t lastNetworkInfoSwitchMs = 0;
@@ -862,7 +976,7 @@ void Display::loop() {
 #    endif
                         if (_namedaywidget && config.store.nameday) _namedaywidget->draw(true);
 #    ifdef LAYOUT_F
-                        if (_weather) _weather->lock(!config.store.showweather || LF_WEATHER_OFF); // (MB) imieniny albo pogoda w tym samym wierszu
+                        _lfInfoRow(true); // (MB) imieniny albo pogoda w tym samym wierszu
 #    endif
                     }
                     break;
@@ -889,6 +1003,9 @@ void Display::loop() {
                         if (config.store.showweather) { _weather->setText(LANG::const_getWeather); }
                         _weather->lock(!config.store.showweather || LF_WEATHER_OFF);
                     }
+#    ifdef LAYOUT_F
+                    if (_mode == PLAYER) _lfInfoRow(true);
+#    endif
                     if (!config.store.showweather) {
 #    ifndef HIDE_IP
                         if (_ipbox) { _setIpText(); }
@@ -898,6 +1015,9 @@ void Display::loop() {
 
                 case NEWWEATHER:
                     if (_weather && timekeeper.weatherBuf) { _weather->setText(timekeeper.weatherBuf); }
+#    ifdef LAYOUT_F
+                    if (_mode == PLAYER && !_lfNdShown && config.store.showweather) _lfWeatherIcon();
+#    endif
                     break;
 
                 case INVALIDATETHEMEWIDGETS: invalidateThemeWidgets(); break;
@@ -1282,6 +1402,12 @@ void Display::_volume() {
 #    endif
     if (_mode == VOL) {
         timekeeper.waitAndReturnPlayer(2);
+#    ifdef LAYOUT_F
+        if (_lfVolShown) {
+            _lfVolDraw();
+            return;
+        }
+#    endif
         _nums->setText(config.store.volume, numtxtFmt);
     }
 }

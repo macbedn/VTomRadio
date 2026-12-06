@@ -3,9 +3,12 @@
 
 #ifdef LAYOUT_F
 #    include <math.h>
+#    include "../display_select.h"
 
 LayoutFColors     lfColors = {0x2124, 0x10A3, 0xF52A, 0xCE38};
 volatile uint32_t lfVersion = 1;
+volatile int16_t  lfWeatherCode = -1;
+volatile uint8_t  lfWeatherDay = 1;
 
 static uint16_t lfRgb(float r, float g, float b) {
     const int R = (int)lroundf(r * 255.f), G = (int)lroundf(g * 255.f), B = (int)lroundf(b * 255.f);
@@ -87,4 +90,75 @@ bool lfColorsFromLogo(const uint16_t* px, int w, int h) {
                   lfHls(hh, 0.84f, fminf(s, 0.4f))});
 }
 
+// ---------------- ikona pogody ----------------
+// Proste ksztalty (kola, prostokaty, linie) w malym sprite: rysowane tylko przy nowej pogodzie albo zmianie wiersza.
+static void lfCloud(LGFX_Sprite& s, int x, int y, uint16_t c) { // chmura ok. 22 x 12, (x, y) = lewy gorny rog
+    s.fillCircle(x + 6, y + 7, 5, c);
+    s.fillCircle(x + 12, y + 5, 6, c);
+    s.fillCircle(x + 17, y + 8, 4, c);
+    s.fillRect(x + 6, y + 8, 12, 5, c);
+}
+
+static void lfSun(LGFX_Sprite& s, int cx, int cy, int r, uint16_t c, uint16_t bg) {
+    for (int a = 0; a < 8; a++) { // promienie
+        const float f = a * 0.785398f;
+        s.drawLine(cx + cosf(f) * (r + 2), cy + sinf(f) * (r + 2), cx + cosf(f) * (r + 4), cy + sinf(f) * (r + 4), c);
+    }
+    s.fillCircle(cx, cy, r, c);
+}
+
+static void lfMoon(LGFX_Sprite& s, int cx, int cy, int r, uint16_t c, uint16_t bg) {
+    s.fillCircle(cx, cy, r, c);
+    s.fillCircle(cx + r / 2 + 1, cy - r / 2, r - 1, bg);
+}
+
+void lfDrawWeatherIcon(int x, int y, uint16_t bg) {
+    LGFX_Sprite s(&dsp);
+    s.setColorDepth(16);
+    s.setPsram(true);
+    if (!s.createSprite(LF_WICON_W, LF_WICON_H)) return;
+    s.fillSprite(bg);
+    const int  code = lfWeatherCode;
+    const bool day = lfWeatherDay;
+    const uint16_t sunC = lfRgb(0.98f, 0.75f, 0.25f), moonC = lfRgb(0.85f, 0.87f, 0.80f);
+    const uint16_t cloudC = lfRgb(0.78f, 0.80f, 0.84f), darkC = lfRgb(0.55f, 0.58f, 0.63f);
+    const uint16_t rainC = lfRgb(0.45f, 0.68f, 0.95f), snowC = lfRgb(0.95f, 0.97f, 1.0f), boltC = lfRgb(1.0f, 0.85f, 0.2f);
+    auto sky = [&](int cx, int cy, int r) {
+        if (day) lfSun(s, cx, cy, r, sunC, bg);
+        else lfMoon(s, cx, cy, r, moonC, bg);
+    };
+    if (code < 0) {
+        // brak danych: puste pole
+    } else if (code == 0) {
+        sky(15, 12, 6);
+    } else if (code == 1 || code == 2) {
+        sky(11, 9, 5);
+        lfCloud(s, 7, 10, code == 1 ? darkC : cloudC);
+    } else if (code == 3) {
+        lfCloud(s, 4, 5, cloudC);
+    } else if (code == 45 || code == 48) { // mgla
+        for (int i = 0; i < 4; i++) s.fillRect(3 + (i & 1) * 3, 5 + i * 4, 22, 2, cloudC);
+    } else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) { // mzawka, deszcz, przelotne
+        lfCloud(s, 4, 1, cloudC);
+        const int n = (code == 51 || code == 56 || code == 61 || code == 80) ? 2 : 3;
+        for (int i = 0; i < n; i++) {
+            const int dx = 8 + i * 5 + (n == 2 ? 2 : 0);
+            s.drawLine(dx, 16, dx - 2, 21, rainC);
+            s.drawLine(dx + 1, 16, dx - 1, 21, rainC);
+        }
+    } else if ((code >= 71 && code <= 77) || code == 85 || code == 86) { // snieg
+        lfCloud(s, 4, 1, cloudC);
+        for (int i = 0; i < 3; i++) s.fillCircle(8 + i * 6, 18 + (i & 1) * 2, 1, snowC);
+    } else if (code >= 95) { // burza
+        lfCloud(s, 4, 1, darkC);
+        s.fillTriangle(15, 13, 10, 19, 14, 19, boltC);
+        s.fillTriangle(14, 18, 17, 18, 12, 24, boltC);
+    } else {
+        lfCloud(s, 4, 5, cloudC);
+    }
+    s.pushSprite(x, y);
+    s.deleteSprite();
+}
+
 #endif
+

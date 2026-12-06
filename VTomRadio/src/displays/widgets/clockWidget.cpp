@@ -272,6 +272,13 @@ void ClockWidget::_drawShortDateSSD1322() {
 #ifdef LAYOUT_F
 // (MB) UKLAD F: godzina bez sekund i bez migajacego dwukropka (rysowanie raz na minute),
 // duza czcionka stylu zegara, wyrownana do prawej; data po lewej, w tym samym wierszu.
+void ClockWidget::lfRedraw() {
+    if (!_active || config.isScreensaver) return;
+    _captureTimeSnapshot();
+    _getTime();
+    _printClockF(true);
+}
+
 void ClockWidget::_printClockF(bool redraw) {
     if (!redraw && _drawTimeinfo.tm_min == _fMin && _drawTimeinfo.tm_hour == _fHour) return;
     _fMin = _drawTimeinfo.tm_min;
@@ -291,7 +298,16 @@ void ClockWidget::_printClockF(bool redraw) {
         if (_fFont) _fSpr->loadFont((const uint8_t*)_fFont);
         else _fSpr->setTextSize(3);
         const uint16_t w = _fSpr->textWidth("88:88") + 4, h = _fSpr->fontHeight();
-        if (_fSpr->getBuffer()) _fSpr->deleteSprite();
+        if (_fSpr->getBuffer()) {
+            // (MB) inna czcionka = inny rozmiar: zmazac stary zegar i date, inaczej zostaja kawalki starych cyfr
+            dsp.fillRect(dsp.width() - _clockConf.left - _fSpr->width(), _clockConf.top, _fSpr->width(), _fSpr->height(), config.theme.background);
+            if (_fDate && _fDate->getBuffer()) {
+                WidgetConfig odc;
+                memcpy_P(&odc, &dateConf, sizeof(WidgetConfig));
+                dsp.fillRect(odc.left, odc.top, _fDate->width(), _fDate->height(), config.theme.background);
+            }
+            _fSpr->deleteSprite();
+        }
         _fSpr->createSprite(w, h);
     }
     _fSpr->fillSprite(config.theme.background);

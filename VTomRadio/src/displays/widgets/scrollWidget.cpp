@@ -28,6 +28,7 @@ void ScrollWidget::init(const char* separator, ScrollConfig conf, uint16_t fgcol
     _scrolltime = conf.scrolltime;
     _width = conf.width;
     _lines = conf.lines;
+    _smallsize = conf.lines == 1 ? conf.smallsize : 0;
 
     _spr = new LGFX_Sprite(&dsp);
     _spr->setColorDepth(16);
@@ -40,7 +41,16 @@ void ScrollWidget::init(const char* separator, ScrollConfig conf, uint16_t fgcol
     _textheight = _spr->fontHeight();
 
     // 3. CSAK MOST hozzuk létre a Sprite-ot a pontos mérettel
-    const uint16_t sprH = _lines > 1 ? _textheight * _lines : _textheight; // (MB) wiele wierszy: wyzszy sprite
+    uint16_t sprH = _lines > 1 ? _textheight * _lines : _textheight; // (MB) wiele wierszy: wyzszy sprite
+    if (_smallsize) { // (MB) miejsce na 2 wiersze mniejszej czcionki
+        const uint8_t big = _config.textsize;
+        _config.textsize = _smallsize;
+        _setTextParams();
+        _smallH = _spr->fontHeight();
+        _config.textsize = big;
+        _setTextParams();
+        if (_smallH * 2 > sprH) sprH = _smallH * 2;
+    }
     if (!_spr->createSprite(_width, sprH)) {
         // Ha PSRAM-ba nem sikerült, megpróbáljuk belső RAM-ba
         _spr->setPsram(false);
@@ -336,13 +346,32 @@ int ScrollWidget::_fitPrefix(const char* s, int maxw, bool words) {
 }
 
 // (MB) Napis bez przewijania: 1 wiersz albo zawijanie na _lines wierszy, nadmiar uciety "...".
+// Z _smallsize: krotki napis 1 wierszem duza czcionka (na srodku wysokosci), dlugi 2 wierszami mniejsza.
 void ScrollWidget::_drawStatic() {
     _spr->fillSprite(_bgcolor);
+    if (_smallsize) {
+        if (_spr->textWidth(_text) > _width) {
+            const uint8_t big = _config.textsize;
+            _config.textsize = _smallsize;
+            _setTextParams();
+            _drawLines(2, _smallH, (_spr->height() - _smallH * 2) / 2);
+            _config.textsize = big;
+            _setTextParams();
+        } else {
+            _drawLines(1, _textheight, (_spr->height() - _textheight) / 2);
+        }
+    } else {
+        _drawLines(_lines, _textheight, 0);
+    }
+    _spr->pushSprite(_config.left, _config.top);
+}
+
+void ScrollWidget::_drawLines(uint8_t lines, uint16_t lineH, uint16_t y0) {
     const char* p = _text;
     char        line[160];
-    for (uint8_t ln = 0; ln < _lines && *p; ln++) {
+    for (uint8_t ln = 0; ln < lines && *p; ln++) {
         while (*p == ' ') p++;
-        const bool last = (ln == _lines - 1);
+        const bool last = (ln == lines - 1);
         int        len = strlen(p);
         if (_spr->textWidth(p) > _width) {
             if (last) {
@@ -364,16 +393,15 @@ void ScrollWidget::_drawStatic() {
             memcpy(line, p, len);
             line[len] = 0;
         }
-        int16_t x = 0;
+        int16_t   x = 0;
         const int w = _spr->textWidth(line);
         if (_config.align == WA_CENTER) x = (_width - w) / 2;
         else if (_config.align == WA_RIGHT) x = _width - w;
-        _spr->setCursor(x, ln * _textheight);
+        _spr->setCursor(x, y0 + ln * lineH);
         _spr->print(line);
-        p += strlen(line) - (strstr(line, "...") && last ? 3 : 0);
         if (last) break;
+        p += strlen(line);
     }
-    _spr->pushSprite(_config.left, _config.top);
 }
 
 // (MB) Wariant B: przygotuj długi pasek z całym napisem i separatorem (rysowany raz na zmianę tekstu)

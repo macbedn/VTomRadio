@@ -5,6 +5,7 @@
 #include "../tools/language.h"
 #include "namedayWidget.h"
 #include "../../core/fonts.h"
+#include "layoutF.h"
 
 #ifdef NAMEDAYS_FILE
 NamedayWidget::~NamedayWidget() {
@@ -99,6 +100,19 @@ void NamedayWidget::_printNameday(bool force) {
 
     _spr->fillSprite(config.theme.background);
 
+#    ifdef LAYOUT_F
+    // (MB) uklad F: jeden wiersz "Imieniny: ..." (podpis i imiona ta sama czcionka, rozne kolory)
+    _applyFont(_namedayConf.textsize2);
+    _spr->setCursor(0, (_spr_h - _spr->fontHeight()) / 2);
+    _spr->setTextColor(config.theme.nameday_label, config.theme.background);
+    _spr->print(nameday_label);
+    _spr->print(" ");
+    _spr->setTextColor(config.theme.nameday, config.theme.background);
+    _spr->print(_namedayBuf);
+    strlcpy(_oldNamedayBuf, _namedayBuf, sizeof(_oldNamedayBuf));
+    _spr->pushSprite(_namedayConf.left, _namedayConf.top);
+    return;
+#    endif
 
     // --- LABEL textsize1 ---
     _applyFont(_namedayConf.textsize1);
@@ -137,7 +151,7 @@ void NamedayWidget::clearNameday() {
 }
 
 void NamedayWidget::draw(bool force) {
-    if (!_active) return;
+    if (!_active || _locked) return; // (MB) zablokowany = wiersz zajety przez pogode
     if (!config.store.nameday) return;
 
     if (force) {
@@ -153,7 +167,7 @@ void NamedayWidget::draw(bool force) {
 }
 
 void NamedayWidget::_draw() {
-    if (!_active) return;
+    if (!_active || _locked) return;
     _printNameday(true);
 }
 

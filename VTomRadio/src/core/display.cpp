@@ -456,7 +456,16 @@ void Display::_lfVolDraw() {
     snprintf(t, sizeof(t), "%u", vol);
     if (font_vlw_clock) spr->loadFont((const uint8_t*)font_vlw_clock);
     else spr->setTextSize(4);
-    spr->setTextColor(lfColors.vu, bg);
+    const uint16_t fg = config.theme.clock; // (MB) kolor zegara, niezaleznie od logo stacji
+    // zgaszone kreski: kolor zegara przyciemniony do ok. 25% w strone tla
+    auto mix = [](uint16_t a, uint16_t b, int pa) -> uint16_t {
+        const int r = (((a >> 11) & 31) * pa + ((b >> 11) & 31) * (100 - pa)) / 100;
+        const int g = (((a >> 5) & 63) * pa + ((b >> 5) & 63) * (100 - pa)) / 100;
+        const int bl = ((a & 31) * pa + (b & 31) * (100 - pa)) / 100;
+        return (uint16_t)((r << 11) | (g << 5) | bl);
+    };
+    const uint16_t dim = mix(fg, bg, 25);
+    spr->setTextColor(fg, bg);
     spr->setTextDatum(lgfx::top_right);
     const int nx = LF_COLW - spr->textWidth("88") - 14; // lewa krawedz liczby (stala, zeby pasek nie skakal)
     spr->drawString(t, LF_COLW, LF_VOL_NUM_Y);
@@ -470,7 +479,7 @@ void Display::_lfVolDraw() {
     const int segs = 21, gap = 2;
     const int segw = (nx - (segs - 1) * gap) / segs;
     for (int i = 0; i < segs; i++) {
-        spr->fillRect(i * (segw + gap), LF_VOL_BAR_Y, segw, LF_VOL_BAR_H, i < vol ? lfColors.vu : lfColors.track);
+        spr->fillRect(i * (segw + gap), LF_VOL_BAR_Y, segw, LF_VOL_BAR_H, i < vol ? fg : dim);
     }
     spr->pushSprite(LF_COL, LF_VOL_TOP);
 }

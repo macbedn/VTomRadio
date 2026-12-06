@@ -581,16 +581,15 @@ void VuWidget::loop() {
 #ifdef LAYOUT_F
 // (MB) UKLAD F: dwa pionowe slupki w lewym pasie. vuConf: width = wysokosc slupka, height = szerokosc, space = odstep.
 // Rysuje tylko zmiane (przyrost: kolor VU, spadek: kolor toru), bez sprite'a i bez wysylania calego slupka.
-void VuWidget::_barF(int16_t x, uint16_t v, uint16_t& shown, uint16_t peak, int16_t& shownPeak) {
-    // segmenty jak w diodowym wskazniku: LF_SEG px swiatla + LF_SEGGAP px przerwy, liczone od dolu
+// dir: 0 = caly slupek od dolu, 1 = od srodka w gore, 2 = od srodka w dol (tryb dwukierunkowy)
+void VuWidget::_barF(int16_t x, uint16_t v, uint16_t& shown, uint16_t peak, int16_t& shownPeak, uint8_t dir) {
+    // segmenty jak w diodowym wskazniku: LF_SEG px swiatla + LF_SEGGAP px przerwy
     // (MB) szczyt: jeden segment w jasnym odcieniu (lfColors.text), rysowany tylko przy wlaczonym "VU peak"
-    // (MB) tryb dwukierunkowy: lustrzanie od srodka wysokosci, jednoczesnie w gore i w dol
     const int16_t  top = _vuConf.top;
     const uint16_t H = _vuConf.width, W = _vuConf.height;
     const uint16_t step = LF_SEG + LF_SEGGAP;
-    const bool     mirror = _bidirectional;
     const int16_t  c = top + H / 2;
-    const uint16_t n = mirror ? (H / 2 - LF_SEGGAP / 2 + LF_SEGGAP) / step : H / step;
+    const uint16_t n = dir ? (H / 2 - LF_SEGGAP / 2 + LF_SEGGAP) / step : H / step;
     uint16_t       lit = (uint32_t)v * n / (H ? H : 1);
     if (lit > n) lit = n;
     int16_t pk = -1;
@@ -602,15 +601,16 @@ void VuWidget::_barF(int16_t x, uint16_t v, uint16_t& shown, uint16_t peak, int1
     auto seg = [&](int16_t i) {
         if (i < 0 || i >= (int16_t)n) return;
         const uint16_t col = i == pk ? lfColors.text : (i < (int16_t)lit ? lfColors.vu : lfColors.track);
-        if (mirror) {
-            dsp.fillRect(x, c - LF_SEGGAP / 2 - (i + 1) * LF_SEG - i * LF_SEGGAP, W, LF_SEG, col); // w gore
-            dsp.fillRect(x, c + LF_SEGGAP / 2 + i * step, W, LF_SEG, col);                           // w dol
-        } else {
-            dsp.fillRect(x, top + H - (i + 1) * step + LF_SEGGAP, W, LF_SEG, col);
-        }
+        if (dir == 1) dsp.fillRect(x, c - LF_SEGGAP / 2 - (i + 1) * LF_SEG - i * LF_SEGGAP, W, LF_SEG, col);
+        else if (dir == 2) dsp.fillRect(x, c + LF_SEGGAP / 2 + i * step, W, LF_SEG, col);
+        else dsp.fillRect(x, top + H - (i + 1) * step + LF_SEGGAP, W, LF_SEG, col);
     };
     const bool full = shown == 0xFFFF;
-    if (full) dsp.fillRect(x, top, W, H, lfColors.panel);
+    if (full) {
+        if (dir == 1) dsp.fillRect(x, top, W, H / 2, lfColors.panel);
+        else if (dir == 2) dsp.fillRect(x, c, W, H - H / 2, lfColors.panel);
+        else dsp.fillRect(x, top, W, H, lfColors.panel);
+    }
     const uint16_t from = full ? 0 : min(lit, shown), to = full ? n : max(lit, shown);
     for (uint16_t i = from; i < to; i++) seg(i);
     if (!full && shownPeak != pk) {
@@ -627,8 +627,13 @@ void VuWidget::_drawF(uint16_t l, uint16_t r, uint16_t pl, uint16_t pr) {
         _fL = _fR = 0xFFFF;
     }
     dsp.startWrite();
-    _barF(_vuConf.left, l, _fL, pl, _fPL);
-    _barF(_vuConf.left + _vuConf.height + _vuConf.space, r, _fR, pr, _fPR);
+    if (_bidirectional) { // (MB) jeden szeroki slupek: lewy kanal od srodka w gore, prawy od srodka w dol
+        _barF(_vuConf.left, l, _fL, pl, _fPL, 1);
+        _barF(_vuConf.left, r, _fR, pr, _fPR, 2);
+    } else {
+        _barF(_vuConf.left, l, _fL, pl, _fPL, 0);
+        _barF(_vuConf.left + _vuConf.height + _vuConf.space, r, _fR, pr, _fPR, 0);
+    }
     dsp.endWrite();
 }
 #endif

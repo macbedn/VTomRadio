@@ -165,8 +165,8 @@ const BitrateBoxConfig bitrateConf PROGMEM = {144 - LF_BR_W, 262, 14, WA_RIGHT, 
 #define VU_HAS_DUAL_CONF 1
 // left, top, wysokosc slupka, szerokosc slupka, odstep (reszta pol nieuzywana w ukladzie F)
 const VU_WidgetConfig vuConf PROGMEM = {16, 160, 9, 144, 14, 6, 2, 30, 11, 22, 12};
-// dwukierunkowy w ukladzie F: lustrzanie od srodka wysokosci, slupki 2x szersze
-const VU_WidgetConfig vuConfBidirectional PROGMEM = {16, 160, 9, 144, 28, 6, 2, 30, 11, 22, 12};
+// dwukierunkowy w ukladzie F: jeden slupek szerokosci obu zwyklych z przerwa (14+6+14), lewy kanal od srodka w gore, prawy w dol
+const VU_WidgetConfig vuConfBidirectional PROGMEM = {16, 160, 9, 144, 34, 6, 2, 30, 11, 22, 12};
 #define BUFWARN_SIZE 16
 #define BUFWARN_LEFT 380
 #define BUFWARN_TOP  10

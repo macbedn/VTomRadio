@@ -330,7 +330,7 @@ static const uint8_t* lfFontBySize(uint8_t sz) {
 void BitrateWidget::_drawF() {
     _fVer = lfVersion;
     VU_WidgetConfig vc;
-    memcpy_P(&vc, config.store.vuBidirectional ? &vuConfBidirectional : &vuConf, sizeof(vc));
+    memcpy_P(&vc, &vuConf, sizeof(vc)); // dwukierunkowy zajmuje tyle samo miejsca, wiec pole kodeka stoi zawsze tu
     const int16_t x0 = vc.left + vc.height * 2 + vc.space; // prawa krawedz VU
     const int16_t w = LF_PANEL_W - x0, h = LF_BR_H;
     const int16_t y0 = vc.top + vc.width - h;

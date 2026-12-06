@@ -136,8 +136,9 @@ const FillConfig    updBarConf    PROGMEM = {{40, 120, 0, WA_LEFT}, 400, 32, tru
 #define LF_COL      178
 #define LF_COLW     286
 #define HIDE_HEAPBAR
-// nazwa stacji: krotka 1 wiersz czcionka 26, dluga 2 wiersze czcionka 20 (wysokosc 48)
-const ScrollConfig metaConf       PROGMEM = {{ 226, 40, 26, WA_LEFT }, 140, false, 238, 0, 0, 0, 1, 20 };
+// nazwa stacji: zawsze czcionka 26 (wysokosc 33, srodek na wysokosci plakietki numeru);
+// za dluga: po 5 s wolne przewijanie, 1 px co 40 ms
+const ScrollConfig metaConf       PROGMEM = {{ 226, 48, 26, WA_LEFT }, 140, false, 238, 5000, 1, 40 };
 const ScrollConfig title1Conf     PROGMEM = {{ LF_COL, 94, 26, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 1 };
 const ScrollConfig title2Conf     PROGMEM = {{ LF_COL, 130, 24, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 2 };
 // wiersz informacji (y 196): ikona pogody + tekst pogody albo imieniny; oba wlaczone = na zmiane

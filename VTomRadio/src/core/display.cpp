@@ -1100,11 +1100,7 @@ void Display::loop() {
     }
 
 #    ifndef HIDE_IP
-#        ifdef LAYOUT_F
-    if (_ipbox && !network.beginReconnect && WiFi.status() == WL_CONNECTED) { // (MB) uklad F: siec i IP zawsze na zmiane
-#        else
     if (_ipbox && config.store.showSsid && !network.beginReconnect && WiFi.status() == WL_CONNECTED) {
-#        endif
         const uint32_t now = millis();
         if (!networkInfoSwitchStarted) {
             lastNetworkInfoSwitchMs = now;
@@ -1121,6 +1117,7 @@ void Display::loop() {
         }
     } else {
         networkInfoSwitchStarted = false;
+        if (showSsid && _ipbox && !network.beginReconnect) _setIpText(); // (MB) przelacznik "SSID Info" wylaczony: wraca sam IP
         showSsid = false;
     }
 #    endif

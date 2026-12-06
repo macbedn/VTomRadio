@@ -8,11 +8,11 @@
 #define SL_HTML_STR(x)  SL_HTML_STR2(x) // rozmiar logo wstawiony do skryptu strony
 
 const char stationlogo_html[] PROGMEM = R"rawliteral(<!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VTom Radio - logo stacji</title>
+<title>VTom Radio - station logos</title>
 <script type="text/javascript" src="variables.js"></script>
 <link rel="stylesheet" href="theme.css" type="text/css">
 <link rel="stylesheet" href="style.css" type="text/css">
@@ -50,31 +50,32 @@ details p{margin:8px 0;line-height:1.45}
 <body>
 <div class="lg-page">
 <div id="logo" class="ls"></div>
-<h2 class="pagetitle" style="padding:0;">Logo stacji</h2>
+<h2 class="pagetitle" style="padding:0;">Station logos</h2>
 <section>
-<div class="title"><span id="curTitle">gra teraz</span></div>
-<div class="cur"><div class="big" id="curImg">brak</div><div class="name"><b id="curName">...</b><span class="st" id="curSt"></span></div></div>
+<div class="title"><span id="curTitle">now playing</span></div>
+<div class="cur"><div class="big" id="curImg">none</div><div class="name"><b id="curName">...</b><span class="st" id="curSt"></span></div></div>
 <div class="lg-actions" id="acts">
-<div class="fb" id="up" title="Własny obrazek z komputera lub telefonu; radio go nigdy samo nie zmieni">wgraj plik</div>
-<div class="fb" id="del" title="Ta stacja zostaje bez logo, radio nie będzie go szukać">usuń</div>
-<div class="fb" id="again" title="Radio szuka logo tej stacji od nowa">szukaj od nowa</div>
+<div class="fb" id="up" title="Your own image from a computer or phone; the radio never replaces it">upload file</div>
+<div class="fb" id="del" title="This station stays without a logo, the radio will not search for one">delete</div>
+<div class="fb" id="again" title="The radio searches for this station's logo again">search again</div>
 </div>
-<div id="back" class="hidden"><a id="backA">wróć do stacji, która gra</a></div>
+<div id="back" class="hidden"><a id="backA">back to the playing station</a></div>
 </section>
 <section>
-<div class="title"><span>najczęściej słuchane (30 dni)</span></div>
-<div class="hint">Minuty z ostatnich 30 dni, stacja liczy się po 2 min słuchania. Logo tych stacji zostaje w radiu na stałe. Kliknij stację, żeby zmienić jej logo.</div>
+<div class="title"><span>most listened (30 days)</span></div>
+<div class="hint">Minutes from the last 30 days; a station counts after 2 min of listening. Logos of these stations are kept in the radio permanently. Click a station to change its logo.</div>
 <div id="list"></div>
 </section>
 <details>
-<summary>jak radio szuka logo</summary>
-<p>Radio szuka logo tylko dla stacji, której słuchasz: po 15 s grania sprawdza nagłówek strumienia, bazę radio-browser.info,
-laut.fm i stronę internetową stacji. Gdy zna już adres logo, po 5 s grania pobiera sam obrazek. Całej listy stacji
-nie przegląda, żeby nie zakłócać dźwięku.</p>
-<p>Na stałe w pamięci radia zostaje logo 20 najczęściej słuchanych stacji i logo wgrane ręcznie. Pozostałe radio trzyma
-do wyłączenia (40 ostatnich) i w razie potrzeby pobiera ponownie.</p>
-<p>Gdy radio wzięło błędne logo (np. wspólne logo sieci kilku stacji), zapisz właściwy obrazek ze strony stacji
-i użyj <b>wgraj plik</b>. Przeglądarka sama go zmniejszy (także SVG, WebP, ICO).</p>
+<summary>how the radio finds logos</summary>
+<p>The radio looks for a logo only for the station you are listening to: after 15 s of playback it checks the stream header,
+the radio-browser.info database, laut.fm and the station's website. Once the logo address is known, the image itself is
+downloaded after 5 s of playback. The whole station list is never scanned, so the sound is not disturbed.</p>
+<p>Logos of the 20 most listened stations and uploaded logos are kept in the radio's memory permanently. The rest are kept
+until power-off (the last 40) and downloaded again when needed. While the radio is playing, an uploaded logo is shown
+at once and saved to flash memory after playback stops.</p>
+<p>If the radio picked a wrong logo (e.g. a network logo shared by several stations), save the correct image from the
+station's website and use <b>upload file</b>. The browser resizes it by itself (SVG, WebP and ICO work too).</p>
 </details>
 <input type="file" id="file" accept="image/*" style="display:none">
 </div>
@@ -82,8 +83,8 @@ i użyj <b>wgraj plik</b>. Przeglądarka sama go zmniejszy (także SVG, WebP, IC
 <div id="copy">powered by <a target="_blank" href="https://github.com/VaraiTamas/VTomRadio.git">VTom Radio</a><span id="version"></span></div>
 <script>
 )rawliteral" "const SLW=" SL_HTML_STR(SLOGO_W) ";" R"rawliteral(
-const SRC={1:'z nagłówka stacji (icy-logo)',2:'z bazy radio-browser',3:'z bazy radio-browser (po nazwie)',4:'wgrane ręcznie',5:'ze strony stacji',6:'z laut.fm'};
-const RS={1:'nieobsługiwany format',2:'JPG progresywny',3:'za małe',4:'zbyt wydłużone',5:'za duże',6:'nie da się otworzyć',7:'niewidoczne na tle',8:'jednolita plama koloru',9:'błąd pobierania',10:'brak miejsca w radiu',11:'brak pamięci RAM'};
+const SRC={1:'from the stream header (icy-logo)',2:'from radio-browser',3:'from radio-browser (by name)',4:'uploaded',5:'from the station website',6:'from laut.fm'};
+const RS={1:'unsupported format',2:'progressive JPG',3:'too small',4:'too elongated',5:'too large',6:'cannot be opened',7:'invisible on the background',8:'a single flat color',9:'download error',10:'no space in the radio',11:'out of RAM'};
 let data=null,sel=null,bg='#000000',timer=null,lastTxt='';
 const $=id=>document.getElementById(id);
 if(typeof fwVersion!=='undefined')$('version').innerText=` | v${fwVersion}`;
@@ -92,13 +93,13 @@ function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 function has(it){return it.file||it.mem;}
 function img(it){return '/logos/img?k='+it.k+'&v='+it.ver+(it.file?'':'m');}
 function stText(it){
- if(it.st==2)return it.file?{t:'wgrane ręcznie',c:'ok'}:{t:'bez logo (usunięte, radio go nie szuka)',c:'bad'};
+ if(it.st==2)return it.file?{t:'uploaded',c:'ok'}:(it.mem?{t:'uploaded, saved to flash when playback stops',c:'ok'}:{t:'no logo (deleted, the radio does not search)',c:'bad'});
  if(has(it))return{t:'logo '+(SRC[it.src]||''),c:'ok'};
- if(it.st==1&&it.url)return{t:'logo pobierze się po 5 s słuchania',c:'ok'};
- if(it.st==3)return{t:'nie znaleziono logo',c:'bad'};
- if(it.st==4)return{t:'znalezione obrazki się nie nadają'+(RS[it.r]?' ('+RS[it.r]+')':''),c:'bad'};
- if(it.st==5)return{t:'błąd'+(RS[it.r]?': '+RS[it.r]:'')+', spróbuje później',c:'bad'};
- return{t:'jeszcze nie szukano (radio szuka po 15 s słuchania)',c:''};}
+ if(it.st==1&&it.url)return{t:'logo will download after 5 s of listening',c:'ok'};
+ if(it.st==3)return{t:'no logo found',c:'bad'};
+ if(it.st==4)return{t:'the images found are not usable'+(RS[it.r]?' ('+RS[it.r]+')':''),c:'bad'};
+ if(it.st==5)return{t:'error'+(RS[it.r]?': '+RS[it.r]:'')+', will retry later',c:'bad'};
+ return{t:'not searched yet (the radio searches after 15 s of listening)',c:''};}
 async function post(params){const r=await fetch('/logos/cmd',{method:'POST',body:new URLSearchParams(params)});return r.ok;}
 // Radio odpytywane rzadko (30 s) i wcale, gdy karta jest ukryta. /logos/info nie czyta pamięci flash.
 async function load(){
@@ -106,32 +107,32 @@ async function load(){
  if(document.hidden)return;
  let txt;
  try{const r=await fetch('/logos/info',{cache:'no-store'});
-  if(r.status==503){$('curSt').textContent='Radio wgrywa program lub pliki, panel poczeka...';timer=setTimeout(load,30000);return;}
-  txt=await r.text();data=JSON.parse(txt);}catch(e){$('curSt').textContent='Błąd odczytu z radia';timer=setTimeout(load,60000);return;}
+  if(r.status==503){$('curSt').textContent='The radio is updating firmware or files, the panel will wait...';timer=setTimeout(load,30000);return;}
+  txt=await r.text();data=JSON.parse(txt);}catch(e){$('curSt').textContent='Error reading from the radio';timer=setTimeout(load,60000);return;}
  if(txt!==lastTxt){lastTxt=txt;render();}
  timer=setTimeout(load,data.busy?5000:30000);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
 function shown(){if(sel&&data.cur&&sel==data.cur.n)sel=null;if(sel){const t=data.top.find(x=>x.n==sel);if(t)return t;sel=null;}return data.cur;}
 function render(){
  const it=shown();
- $('curTitle').textContent=sel?'wybrana stacja':(data.playing?'gra teraz':'ostatnio grana');
+ $('curTitle').textContent=sel?'selected station':(data.playing?'now playing':'last played');
  $('back').classList.toggle('hidden',!sel);
  $('acts').classList.toggle('hidden',!it);
- if(!it){$('curImg').innerHTML='—';$('curName').textContent='Radio nie gra stacji z listy';$('curSt').textContent='';}
+ if(!it){$('curImg').innerHTML='—';$('curName').textContent='The radio is not playing a station from the list';$('curSt').textContent='';}
  else{
-  $('curImg').innerHTML=has(it)?'<img src="'+img(it)+'">':'brak';
+  $('curImg').innerHTML=has(it)?'<img src="'+img(it)+'">':'none';
   $('curName').textContent=it.n+'. '+it.name;
-  const st=stText(it);let t=st.t;if(data.busy&&data.busy.startsWith(it.n+'. '))t='radio szuka teraz logo...';
-  $('curSt').textContent=t+(it.min?' · słuchane '+it.min+' min':'');$('curSt').className='st '+st.c;
+  const st=stText(it);let t=st.t;if(data.busy&&data.busy.startsWith(it.n+'. '))t='the radio is searching for a logo now...';
+  $('curSt').textContent=t+(it.min?' · listened '+it.min+' min':'');$('curSt').className='st '+st.c;
   $('del').classList.toggle('hidden',it.st==2&&!it.file);}
  const rows=[];
  data.top.forEach((t,i)=>{rows.push('<div class="row'+(t.n==sel?' sel':'')+'" data-n="'+t.n+'"><div class="rk">'+(i+1)+'.</div><div class="logo">'+
-  (has(t)?'<img loading="lazy" src="'+img(t)+'">':'brak')+'</div><div class="nm">'+esc(t.name)+'</div><div class="min">'+t.min+' min</div></div>');});
- $('list').innerHTML=rows.length?rows.join(''):'<div class="hint" style="margin:12px">Jeszcze brak danych: stacja trafi tutaj po 2 min słuchania.</div>';}
+  (has(t)?'<img loading="lazy" src="'+img(t)+'">':'none')+'</div><div class="nm">'+esc(t.name)+'</div><div class="min">'+t.min+' min</div></div>');});
+ $('list').innerHTML=rows.length?rows.join(''):'<div class="hint" style="margin:12px">No data yet: a station appears here after 2 min of listening.</div>';}
 $('list').addEventListener('click',e=>{const r=e.target.closest('.row');if(!r)return;sel=+r.dataset.n;render();window.scrollTo({top:0,behavior:'smooth'});});
 $('backA').onclick=()=>{sel=null;render();};
 $('again').onclick=async()=>{const it=shown();if(!it)return;await post({a:'one',n:it.n});setTimeout(load,1500);};
-$('del').onclick=async()=>{const it=shown();if(!it)return;if(!confirm('Usunąć logo stacji '+it.name+'? Radio nie będzie go szukać (chyba że klikniesz szukaj od nowa).'))return;await post({a:'del',k:it.k});load();};
+$('del').onclick=async()=>{const it=shown();if(!it)return;if(!confirm('Delete the logo of '+it.name+'? The radio will not search for it (unless you click search again).'))return;await post({a:'del',k:it.k});load();};
 $('up').onclick=()=>{if(!shown())return;$('file').value='';$('file').click();};
 $('done').onclick=()=>{window.location.href='/';};
 $('file').onchange=async()=>{const f=$('file').files[0];const it=shown();if(!f||!it)return;const upKey=it.k;
@@ -151,8 +152,8 @@ $('file').onchange=async()=>{const f=$('file').files[0];const it=shown();if(!f||
   for(let i=0;i<S*S;i++){const r=p[i*4],g=p[i*4+1],b=p[i*4+2];out[i]=((r&0xF8)<<8)|((g&0xFC)<<3)|(b>>3);}
   URL.revokeObjectURL(url);
   const r=await fetch('/logos/upload?k='+upKey,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:out.buffer});
-  if(!r.ok)alert('Nie udało się wgrać logo');load();};
- im.onerror=()=>{URL.revokeObjectURL(url);alert('Przeglądarka nie umie otworzyć tego pliku');};
+  if(!r.ok)alert('Logo upload failed');load();};
+ im.onerror=()=>{URL.revokeObjectURL(url);alert('The browser cannot open this file');};
  im.src=url;};
 fetch('/theme').then(r=>r.json()).then(t=>{if(t.background)bg=t.background;}).catch(()=>{});
 load();

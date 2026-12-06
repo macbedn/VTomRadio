@@ -94,6 +94,7 @@ class Display {
 #    ifdef LAYOUT_F
     bool    _lfNdShown = false;  // (MB) wiersz informacji pokazuje imieniny (a nie pogode)
     bool    _lfVolShown = false; // (MB) glosnosc narysowana w miejscu zegara
+    ScrollWidget* _lfDlg = nullptr; // (MB) napis ekranu dialogu (wpisywanie numeru): cala szerokosc, kolor numeru
     void    _lfInfoRow(bool force);
     void    _lfWeatherIcon();
     void    _lfVolDraw();

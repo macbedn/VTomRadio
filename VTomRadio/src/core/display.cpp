@@ -312,11 +312,13 @@ void Display::_buildPager() {
     pages[PG_SCREENSAVER]->addWidget(_clock);
     pages[PG_PLAYER]->addPage(_footer);
     if (_metabackground) { pages[PG_DIALOG]->addWidget(_metabackground); }
-    pages[PG_DIALOG]->addWidget(_meta);
-    pages[PG_DIALOG]->addWidget(_nums);
 #    ifdef LAYOUT_F
-    pages[PG_DIALOG]->addWidget(_clock); // (MB) uklad F: zegar zostaje przy wpisywaniu numeru
+    _lfDlg = new ScrollWidget("*", lfDlgConf, config.theme.digit, config.theme.background); // (MB) zamiast nazwy obecnej stacji
+    pages[PG_DIALOG]->addWidget(_lfDlg);
+#    else
+    pages[PG_DIALOG]->addWidget(_meta);
 #    endif
+    pages[PG_DIALOG]->addWidget(_nums);
     pages[PG_DIALOG]->addPage(_footer);
     pages[PG_PLAYLIST]->addWidget(_plcurrent); // scrollwidget
     pages[PG_PLAYLIST]->addWidget(_plwidget);
@@ -481,7 +483,10 @@ void Display::_showDialog(const char* title) {
     _meta->moveTo(metaMove);
 #    endif
 #    ifdef LAYOUT_F
-    _meta->moveTo({(uint16_t)((dsp.width() - metaConf.width) / 2), LF_DLG_META_TOP, (int16_t)metaConf.width}); // (MB) nazwa na srodku
+    if (_lfDlg) {
+        _lfDlg->setText(title);
+        return;
+    }
 #    endif
     _meta->setAlign(WA_CENTER);
     _meta->setText(title);
@@ -498,6 +503,9 @@ void Display::_refreshThemeColors() {
     if (_metabackground) { _metabackground->setColors(config.theme.metafill, config.theme.metafill); }
     if (_weather) { _weather->setColors(config.theme.weather, config.theme.background); }
     if (_nums) { _nums->setColors(config.theme.digit, config.theme.background); }
+#    ifdef LAYOUT_F
+    if (_lfDlg) { _lfDlg->setColors(config.theme.digit, config.theme.background); }
+#    endif
     if (_plcurrent) { _plcurrent->setColors(config.theme.plcurrent, config.theme.plheader); }
     if (_plbackground) { _plbackground->setColors(config.theme.plcurrentfill, config.theme.plcurrentfill); }
     if (_ipbox) { _ipbox->setColors(config.theme.ip, config.theme.ip_bg, config.theme.ip_border); }
@@ -554,7 +562,6 @@ void Display::_swichMode(displayMode_e newmode) {
         config.setDspOn(config.store.dspon, false);
         pm.on_display_player();
 #    ifdef LAYOUT_F
-        _meta->moveTo({metaConf.widget.left, metaConf.widget.top, (int16_t)metaConf.width}); // (MB) nazwa wraca na miejsce
         _lfInfoRow(true);
         }
 #    endif
@@ -734,6 +741,10 @@ void Display::_drawPlaylist() {
 
 void Display::_drawNextStationNum(uint16_t num) {
     timekeeper.waitAndReturnPlayer(config.store.stationsListReturnTime); // Visszatérési idő a főképernyőre.
+#    ifdef LAYOUT_F
+    if (_lfDlg) _lfDlg->setText(config.stationByNum(num));
+    else
+#    endif
     _meta->setText(config.stationByNum(num));
     _nums->setText(num, "%d");
 }

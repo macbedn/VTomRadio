@@ -156,8 +156,8 @@ const NamedayWidgetConfig namedayConf    PROGMEM = { LF_COL, LF_INFO_TOP, LF_COL
 #define LF_VOL_LBL_Y  16
 #define LF_VOL_BAR_Y  42
 #define LF_VOL_BAR_H  14
-// wpisywanie numeru stacji: nazwa wybieranej stacji na srodku pod paskiem stanu
-#define LF_DLG_META_TOP 62
+// wpisywanie numeru stacji: nazwa wybieranej stacji na cala szerokosc pod paskiem stanu (dluga: 2 wiersze mniejsza czcionka)
+const ScrollConfig lfDlgConf      PROGMEM = {{ 16, 62, 26, WA_CENTER }, 140, false, 448, 0, 0, 0, 1, 20 };
 const VolumeWidgetConfig volConf PROGMEM = {394, 8, 70, 24, 13, 2, 1, 10, 12, 16, 3, 0};
 const WifiWidgetConfig wifiConf PROGMEM = {LF_COL, 8, 24, 24, nullptr, nullptr, nullptr, nullptr};
 const BitrateBoxConfig bitrateConf PROGMEM = {144 - LF_BR_W, 262, 14, WA_RIGHT, 0, 0, false, 0, 0, 64};

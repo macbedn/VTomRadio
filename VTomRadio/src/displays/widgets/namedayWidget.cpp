@@ -101,14 +101,32 @@ void NamedayWidget::_printNameday(bool force) {
     _spr->fillSprite(config.theme.background);
 
 #    ifdef LAYOUT_F
-    // (MB) uklad F: jeden wiersz "Imieniny: ..." (podpis i imiona ta sama czcionka, rozne kolory)
-    _applyFont(_namedayConf.textsize2);
-    _spr->setCursor(0, (_spr_h - _spr->fontHeight()) / 2);
-    _spr->setTextColor(config.theme.nameday_label, config.theme.background);
-    _spr->print(nameday_label);
-    _spr->print(" ");
-    _spr->setTextColor(config.theme.nameday, config.theme.background);
-    _spr->print(_namedayBuf);
+    // (MB) uklad F: jeden wiersz "Imieniny: A, B" rowno do prawej krawedzi (jak zegar).
+    // Czcionka textsize2; gdy sie nie miesci, o stopien mniejsza (textsize1).
+    {
+        char names[48];
+        size_t o = 0;
+        for (const char* p = _namedayBuf; *p && o < sizeof(names) - 3; p++) {
+            names[o++] = *p;
+            if (*p == ',') names[o++] = ' '; // spacja po przecinku
+        }
+        names[o] = 0;
+        _applyFont(_namedayConf.textsize2);
+        int16_t lw = _spr->textWidth(nameday_label) + _spr->textWidth(" "), nw = _spr->textWidth(names);
+        if (lw + nw > _spr_w) {
+            _applyFont(_namedayConf.textsize1);
+            lw = _spr->textWidth(nameday_label) + _spr->textWidth(" ");
+            nw = _spr->textWidth(names);
+        }
+        int16_t x = _spr_w - lw - nw;
+        if (x < 0) x = 0;
+        _spr->setCursor(x, (_spr_h - _spr->fontHeight()) / 2);
+        _spr->setTextColor(config.theme.nameday_label, config.theme.background);
+        _spr->print(nameday_label);
+        _spr->print(" ");
+        _spr->setTextColor(config.theme.nameday, config.theme.background);
+        _spr->print(names);
+    }
     strlcpy(_oldNamedayBuf, _namedayBuf, sizeof(_oldNamedayBuf));
     _spr->pushSprite(_namedayConf.left, _namedayConf.top);
     return;

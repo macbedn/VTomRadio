@@ -208,7 +208,7 @@ void Display::_bootScreen() {
 
 void Display::_buildPager() {
 #    ifdef LAYOUT_F
-    _meta->init("*", metaConf, lfColors.vu, config.theme.background); // (MB) nazwa stacji w kolorze z logo
+    _meta->init(" ", metaConf, lfColors.vu, config.theme.background); // (MB) nazwa stacji w kolorze z logo; przy przewijaniu same spacje zamiast " * "
 #    else
     _meta->init("*", metaConf, config.theme.meta, config.theme.metabg);
 #    endif
@@ -418,7 +418,7 @@ void Display::_lfInfoRow(bool force) {
     _lfNdShown = want;
     if (want) { // imieniny
         if (_weather) _weather->lock(true);
-        dsp.fillRect(LF_COL, LF_INFO_TOP, LF_WICON_W, LF_WICON_H, config.theme.background);
+        dsp.fillRect(LF_WICON_X, LF_INFO_TOP, LF_WICON_W, LF_WICON_H, config.theme.background);
 #        ifdef NAMEDAYS_FILE
         if (_namedaywidget) _namedaywidget->lock(false);
 #        endif
@@ -428,12 +428,12 @@ void Display::_lfInfoRow(bool force) {
 #        endif
         if (_weather) _weather->lock(!w);
         if (w) _lfWeatherIcon();
-        else dsp.fillRect(LF_COL, LF_INFO_TOP, LF_WICON_W, LF_WICON_H, config.theme.background);
+        else dsp.fillRect(LF_WICON_X, LF_INFO_TOP, LF_WICON_W, LF_WICON_H, config.theme.background);
     }
 }
 
 void Display::_lfWeatherIcon() {
-    lfDrawWeatherIcon(LF_COL, LF_INFO_TOP, config.theme.background);
+    lfDrawWeatherIcon(LF_WICON_X, LF_INFO_TOP, config.theme.background);
 }
 
 // (MB) Uklad F: glosnosc w miejscu zegara: duza liczba czcionka zegara i pasek segmentow w kolorze z logo.

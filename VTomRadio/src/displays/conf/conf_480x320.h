@@ -141,15 +141,17 @@ const FillConfig    updBarConf    PROGMEM = {{40, 120, 0, WA_LEFT}, 400, 32, tru
 const ScrollConfig metaConf       PROGMEM = {{ 226, 48, 26, WA_LEFT }, 140, false, 238, 5000, 1, 40 };
 const ScrollConfig title1Conf     PROGMEM = {{ LF_COL, 94, 26, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 1 };
 const ScrollConfig title2Conf     PROGMEM = {{ LF_COL, 130, 24, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 2 };
-// wiersz informacji (y 196): ikona pogody + tekst pogody albo imieniny; oba wlaczone = na zmiane
+// wiersz informacji (y 196): tekst pogody + ikona na prawym koncu albo imieniny; oba wlaczone = na zmiane.
+// Wszystko rowno do prawej krawedzi (jak zegar).
 #define LF_INFO_TOP 196
 #define LF_INFO_MS  8000
-const ScrollConfig weatherConf    PROGMEM = {{ LF_COL + 36, LF_INFO_TOP + 1, 18, WA_LEFT }, 300, false, LF_COLW - 36, 0, 0, 0, 1 };
+const ScrollConfig weatherConf    PROGMEM = {{ LF_COL, LF_INFO_TOP + 1, 18, WA_RIGHT }, 300, false, LF_COLW - 36, 0, 0, 0, 1 };
+#define LF_WICON_X  (LF_COL + LF_COLW - 30) // ikona pogody (30 px) na prawym koncu wiersza
 const textBoxConfig ipBoxConf     PROGMEM = {208, 8, 180, 24, 16, WA_LEFT, 0, 0, true, 0, 0};
 const textBoxConfig chBoxConf     PROGMEM = {LF_COL, 51, 40, 26, 16, WA_CENTER, 0, 5, true, 0, 0};
 const WidgetConfig clockConf      PROGMEM = {16, 236, 2, WA_RIGHT,};
 const WidgetConfig dateConf       PROGMEM = { LF_COL, 290, 16, WA_LEFT };
-const NamedayWidgetConfig namedayConf    PROGMEM = { LF_COL, LF_INFO_TOP, LF_COLW, 24, 16, 18, WA_LEFT};
+const NamedayWidgetConfig namedayConf    PROGMEM = { LF_COL, LF_INFO_TOP, LF_COLW, 24, 16, 18, WA_RIGHT}; // 18, a gdy sie nie miesci 16
 // glosnosc w miejscu zegara (y 232-310): podpis i pasek z lewej, liczba czcionka zegara z prawej
 #define LF_VOL_TOP    232
 #define LF_VOL_H      78

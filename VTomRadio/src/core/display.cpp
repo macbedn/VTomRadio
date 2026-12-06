@@ -1,7 +1,7 @@
 #include "Arduino.h"
 #include "../displays/widgets/layoutF.h"
 #ifdef LAYOUT_F
-#    define LF_WEATHER_OFF _lfNdShown // (MB) uklad F: imieniny i pogoda dziela jeden wiersz
+#    define LF_WEATHER_OFF (_lfInfo != 0) // (MB) uklad F: pogoda, imieniny i data dziela jeden wiersz
 #else
 #    define LF_WEATHER_OFF false
 #endif
@@ -302,6 +302,11 @@ void Display::_buildPager() {
     _namedaywidget->setActive(true);
     pages[PG_PLAYER]->addWidget(_namedaywidget);
 #    endif
+#    ifdef LAYOUT_F
+    _lfDate = new ScrollWidget(" ", lfDateConf, config.theme.date, config.theme.background); // (MB) data w wierszu informacji
+    _lfDate->lock(true);
+    pages[PG_PLAYER]->addWidget(_lfDate);
+#    endif
 
     if (_vuwidget) { pages[PG_PLAYER]->addWidget(_vuwidget); }
 #    ifdef BUFWARN_SIZE
@@ -397,38 +402,55 @@ void Display::_start() {
 } // _start vége
 
 #    ifdef LAYOUT_F
-// (MB) Uklad F: jeden wiersz na pogode i imieniny. Wlaczone oba: na zmiane co LF_INFO_MS.
+// (MB) Uklad F: jeden wiersz na pogode, imieniny i date. Kolejno co LF_INFO_MS to, co wlaczone (data zawsze).
 void Display::_lfInfoRow(bool force) {
-    static uint32_t lastSwap = 0;
+    static uint32_t lastSwap = 0, lastDate = 0;
     const bool      w = config.store.showweather;
 #        ifdef NAMEDAYS_FILE
     const bool n = config.store.nameday;
 #        else
     const bool n = false;
 #        endif
-    bool want = n && !w;
-    if (w && n) {
-        want = _lfNdShown;
-        if (millis() - lastSwap >= LF_INFO_MS) {
-            lastSwap = millis();
-            if (!force) want = !want;
-        }
+    uint8_t items[3], cnt = 0;
+    if (w) items[cnt++] = 0;
+    if (n) items[cnt++] = 1;
+    items[cnt++] = 2;
+    int pos = -1;
+    for (uint8_t i = 0; i < cnt; i++)
+        if (items[i] == _lfInfo) pos = i;
+    uint8_t want = pos < 0 ? items[0] : items[pos];
+    if (cnt > 1 && millis() - lastSwap >= LF_INFO_MS) {
+        lastSwap = millis();
+        if (!force && pos >= 0) want = items[(pos + 1) % cnt];
     }
-    if (!force && want == _lfNdShown) return;
-    _lfNdShown = want;
-    if (want) { // imieniny
+    if (!force && want == _lfInfo) {
+        if (want == 2 && _lfDate && millis() - lastDate >= 30000) { // nowy dzien
+            lastDate = millis();
+            _lfDate->setText(_clock->lfDateText());
+        }
+        return;
+    }
+    _lfInfo = want;
+    // najpierw chowamy pozostale (czyszcza swoje pole), potem pokazujemy wybrane
+    if (want != 0) {
         if (_weather) _weather->lock(true);
         dsp.fillRect(LF_WICON_X, LF_INFO_TOP, LF_WICON_W, LF_WICON_H, config.theme.background);
+    }
 #        ifdef NAMEDAYS_FILE
-        if (_namedaywidget) _namedaywidget->lock(false);
+    if (want != 1 && _namedaywidget) _namedaywidget->lock(true);
 #        endif
-    } else { // pogoda albo nic
+    if (want != 2 && _lfDate) _lfDate->lock(true);
+    if (want == 0) {
+        if (_weather) _weather->lock(false);
+        _lfWeatherIcon();
+    }
 #        ifdef NAMEDAYS_FILE
-        if (_namedaywidget) _namedaywidget->lock(true);
+    if (want == 1 && _namedaywidget) _namedaywidget->lock(false);
 #        endif
-        if (_weather) _weather->lock(!w);
-        if (w) _lfWeatherIcon();
-        else dsp.fillRect(LF_WICON_X, LF_INFO_TOP, LF_WICON_W, LF_WICON_H, config.theme.background);
+    if (want == 2 && _lfDate) {
+        lastDate = millis();
+        _lfDate->setText(_clock->lfDateText());
+        _lfDate->lock(false);
     }
 }
 
@@ -436,7 +458,7 @@ void Display::_lfWeatherIcon() {
     lfDrawWeatherIcon(LF_WICON_X, LF_INFO_TOP, config.theme.background);
 }
 
-// (MB) Uklad F: glosnosc w miejscu zegara: duza liczba czcionka zegara i pasek segmentow w kolorze z logo.
+// (MB) Uklad F: glosnosc w miejscu zegara: duza liczba czcionka zegara i pasek segmentow w kolorze zegara.
 void Display::_lfVolDraw() {
     static LGFX_Sprite* spr = nullptr;
     if (!spr) {
@@ -511,6 +533,9 @@ void Display::_refreshThemeColors() {
     if (_title2) { _title2->setColors(config.theme.title2, config.theme.background); }
     if (_metabackground) { _metabackground->setColors(config.theme.metafill, config.theme.metafill); }
     if (_weather) { _weather->setColors(config.theme.weather, config.theme.background); }
+#    ifdef LAYOUT_F
+    if (_lfDate) { _lfDate->setColors(config.theme.date, config.theme.background); }
+#    endif
     if (_nums) { _nums->setColors(config.theme.digit, config.theme.background); }
 #    ifdef LAYOUT_F
     if (_lfDlg) { _lfDlg->setColors(config.theme.digit, config.theme.background); }
@@ -1036,7 +1061,7 @@ void Display::loop() {
                 case NEWWEATHER:
                     if (_weather && timekeeper.weatherBuf) { _weather->setText(timekeeper.weatherBuf); }
 #    ifdef LAYOUT_F
-                    if (_mode == PLAYER && !_lfNdShown && config.store.showweather) _lfWeatherIcon();
+                    if (_mode == PLAYER && _lfInfo == 0 && config.store.showweather) _lfWeatherIcon();
 #    endif
                     break;
 

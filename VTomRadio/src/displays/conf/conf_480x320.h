@@ -147,6 +147,7 @@ const ScrollConfig title2Conf     PROGMEM = {{ LF_COL, 130, 24, WA_LEFT }, 140, 
 #define LF_INFO_MS  8000
 const ScrollConfig weatherConf    PROGMEM = {{ LF_COL, LF_INFO_TOP + 1, 18, WA_RIGHT }, 300, false, LF_COLW - 36, 0, 0, 0, 1 };
 #define LF_WICON_X  (LF_COL + LF_COLW - 30) // ikona pogody (30 px) na prawym koncu wiersza
+const ScrollConfig lfDateConf     PROGMEM = {{ LF_COL, LF_INFO_TOP + 1, 18, WA_RIGHT }, 60, false, LF_COLW, 0, 0, 0, 1 }; // data (kolor daty z motywu)
 const textBoxConfig ipBoxConf     PROGMEM = {208, 8, 180, 24, 16, WA_LEFT, 0, 0, true, 0, 0};
 const textBoxConfig chBoxConf     PROGMEM = {LF_COL, 51, 40, 26, 16, WA_CENTER, 0, 5, true, 0, 0};
 const WidgetConfig clockConf      PROGMEM = {16, 236, 2, WA_RIGHT,};

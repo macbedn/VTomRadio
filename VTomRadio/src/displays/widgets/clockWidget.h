@@ -17,6 +17,7 @@ class ClockWidget : public Widget {
     void            draw(bool force = false);
 #    ifdef LAYOUT_F
     void            lfRedraw(); // (MB) uklad F: zegar od nowa (np. po glosnosci w jego miejscu)
+    const char*     lfDateText(); // (MB) uklad F: dzisiejsza data w formacie z ustawien (do wiersza informacji)
 #    endif
     uint8_t         textsize() { return _config.textsize; }
     void            clear() { _clearClock(); if (_spr && _spr->getBuffer()) _spr->pushSprite(_clockleft, _config.top); }

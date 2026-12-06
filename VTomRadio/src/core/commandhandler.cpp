@@ -5,6 +5,7 @@
 #include "display.h"
 #include "netserver.h"
 #include "config.h"
+#include "timekeeper.h" // (MB) auto strefa czasu
 #include "clock_tts.h"
 #include "controls.h"
 #include "fonts.h"
@@ -510,11 +511,18 @@ bool CommandHandler::exec(const char* command, const char* value, uint8_t cid) {
         netserver.requestOnChange(GETTIMEZONE, cid);
         return true;
     }
+    if (strEquals(command, "autotz")) { // (MB) auto strefa czasu z Open-Meteo
+        mbSetAutoTz(atoi(value) != 0);
+        netserver.requestOnChange(GETTIMEZONE, cid);
+        return true;
+    }
     if (strEquals(command, "tzh")) {
+        if (mbAutoTz()) return true; // (MB) auto strefa: reczne przesuniecie ignorowane
         config.saveValue(&config.store.tzHour, static_cast<int8_t>(atoi(value)));
         return true;
     }
     if (strEquals(command, "tzm")) {
+        if (mbAutoTz()) return true; // (MB)
         config.saveValue(&config.store.tzMin, static_cast<int8_t>(atoi(value)));
         return true;
     }

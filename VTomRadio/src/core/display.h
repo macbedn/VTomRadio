@@ -92,7 +92,8 @@ class Display {
     void    _station();
     void    _setIpText(); // (MB)
 #    ifdef LAYOUT_F
-    bool    _lfNdShown = false;  // (MB) wiersz informacji pokazuje imieniny (a nie pogode)
+    uint8_t _lfInfo = 0xFF;      // (MB) co pokazuje wiersz informacji: 0 pogoda, 1 imieniny, 2 data (0xFF = jeszcze nic)
+    ScrollWidget* _lfDate = nullptr; // (MB) data w wierszu informacji
     bool    _lfVolShown = false; // (MB) glosnosc narysowana w miejscu zegara
     ScrollWidget* _lfDlg = nullptr; // (MB) napis ekranu dialogu (wpisywanie numeru): cala szerokosc, kolor numeru
     void    _lfInfoRow(bool force);

@@ -272,6 +272,14 @@ void ClockWidget::_drawShortDateSSD1322() {
 #ifdef LAYOUT_F
 // (MB) UKLAD F: godzina bez sekund i bez migajacego dwukropka (rysowanie raz na minute),
 // duza czcionka stylu zegara, wyrownana do prawej; data po lewej, w tym samym wierszu.
+const char* ClockWidget::lfDateText() {
+    _captureTimeSnapshot();
+    _getTime();
+    if (_drawTimeinfo.tm_year <= 100) return "";
+    _formatDate();
+    return _tmp;
+}
+
 void ClockWidget::lfRedraw() {
     if (!_active || config.isScreensaver) return;
     _captureTimeSnapshot();
@@ -317,29 +325,7 @@ void ClockWidget::_printClockF(bool redraw) {
     const int16_t cx = dsp.width() - _clockConf.left - _fSpr->width();
     _fSpr->pushSprite(cx, _clockConf.top);
 
-#    ifndef HIDE_DATE
-    _formatDate();
-    WidgetConfig dc;
-    memcpy_P(&dc, &dateConf, sizeof(WidgetConfig));
-    if (!_fDate) {
-        _fDate = new LGFX_Sprite(&dsp);
-        _fDate->setColorDepth(16);
-        _fDate->setPsram(true);
-    }
-    if (font_vlw_16) _fDate->loadFont(font_vlw_16);
-    const int16_t dw = cx - dc.left - 8;
-    if (dw > 0) {
-        if (!_fDate->getBuffer() || _fDate->width() != dw) {
-            if (_fDate->getBuffer()) _fDate->deleteSprite();
-            _fDate->createSprite(dw, _fDate->fontHeight());
-        }
-        _fDate->fillSprite(config.theme.background);
-        _fDate->setTextColor(config.theme.date, config.theme.background);
-        _fDate->setTextDatum(lgfx::top_left);
-        _fDate->drawString(_tmp, 0, 0);
-        _fDate->pushSprite(dc.left, dc.top);
-    }
-#    endif
+    // (MB) data nie obok zegara (za malo miejsca), tylko w wierszu informacji: Display::_lfInfoRow
 }
 #endif
 

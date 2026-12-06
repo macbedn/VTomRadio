@@ -32,3 +32,8 @@ class TimeKeeper {
 };
 
 extern TimeKeeper timekeeper;
+
+// (MB) Auto strefa czasu: przesuniecie (z czasem letnim) z Open-Meteo dla wspolrzednych pogody.
+// Ustawienie w NVS (Preferences "mb"/"autotz"), nie w EEPROM autora.
+bool mbAutoTz();
+void mbSetAutoTz(bool on);

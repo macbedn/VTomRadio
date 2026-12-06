@@ -12,6 +12,7 @@
 #include "../pluginsManager/pluginsManager.h"
 #include "weather_open_meteo.h"
 #include "../displays/widgets/layoutF.h"
+#include <Preferences.h>
 #if DSP_MODEL == DSP_DUMMY
 #    define DUMMYDISPLAY
 #endif
@@ -24,6 +25,41 @@
 // (MB) Licznik zadziałań "Stream stall watchdog" (pokazywany na stronie /cpu)
 volatile uint32_t g_stallRestarts = 0;
 volatile uint32_t g_stallLastUptimeS = 0;
+
+// (MB) Auto strefa czasu
+static int8_t           s_autoTz = -1;               // -1 = jeszcze nie wczytane z NVS
+static volatile int32_t s_tzPending = INT32_MIN;     // nowe przesuniecie (s) z Open-Meteo, do zapisania w timeTask
+bool mbAutoTz() {
+    if (s_autoTz < 0) {
+        Preferences p;
+        p.begin("mb", true);
+        s_autoTz = p.getBool("autotz", false) ? 1 : 0;
+        p.end();
+    }
+    return s_autoTz == 1;
+}
+void mbSetAutoTz(bool on) {
+    if (mbAutoTz() == on) return;
+    s_autoTz = on ? 1 : 0;
+    Preferences p;
+    p.begin("mb", false);
+    p.putBool("autotz", on);
+    p.end();
+    if (on) timekeeper.forceWeather = true; // pobierz strefe od razu
+}
+static void mbApplyPendingTz() {
+    const int32_t off = s_tzPending;
+    if (off == INT32_MIN) return;
+    s_tzPending = INT32_MIN;
+    if (!mbAutoTz()) return;
+    const int8_t h = off / 3600, m = (off % 3600) / 60;
+    if (h == config.store.tzHour && m == config.store.tzMin) return;
+    Serial.printf("##AUTOTZ###: UTC offset %ld s -> %d:%02d\n", (long)off, h, abs(m));
+    config.setTimezone(h, m);
+    config.setTimeConf();
+    display.putRequest(CLOCK, 1);
+    netserver.requestOnChange(GETTIMEZONE, 0);
+}
 
 static uint32_t getTimeSyncIntervalMs() {
 #if RTCSUPPORTED
@@ -426,6 +462,7 @@ void TimeKeeper::_upSDPos() {
 void TimeKeeper::timeTask() {
     static uint8_t tsFailCnt = 0;
     config.waitConnection();
+    mbApplyPendingTz(); // (MB)
     config.ensureTimeConf();
     tm prevTime{};
     network_get_timeinfo_snapshot(&prevTime);
@@ -460,7 +497,7 @@ void TimeKeeper::timeTask() {
 }
 void TimeKeeper::weatherTask() {
     forceWeather = false;
-    if (!weatherBuf || !config.store.showweather) { return; }
+    if (!weatherBuf || (!config.store.showweather && !mbAutoTz())) { return; } // (MB) auto strefa: pobiera tez bez pogody
     _getWeather();
 }
 
@@ -496,7 +533,20 @@ bool _getWeather() {
                     if (rxBuf) {
                         rxBuf[rxLen] = '\0';
                         open_meteo::Reading w;
-                        if (open_meteo::parse(rxBuf, w)) {
+                        { // (MB) auto strefa czasu: utc_offset_seconds (timezone=auto), zapis w timeTask
+                            const char* js = strchr(rxBuf, '{');
+                            double      off;
+                            if (js && mbAutoTz() && open_meteo::readNumber(js, "utc_offset_seconds", off) && off > -14 * 3600 - 1 && off < 15 * 3600) {
+                                const int32_t o = (int32_t)off;
+                                if (o != config.store.tzHour * 3600 + config.store.tzMin * 60) {
+                                    s_tzPending = o;
+                                    timekeeper.forceTimeSync = true;
+                                }
+                            }
+                        }
+                        if (!config.store.showweather) {
+                            // tylko strefa czasu: pogody nie pokazujemy
+                        } else if (open_meteo::parse(rxBuf, w)) {
                             const int   descIdx = open_meteo::descIndex(w.code);
                             const char* desc = descIdx >= 0 ? LANG::weatherDesc[descIdx] : "?";
                             float       tempf = w.temp;
@@ -545,7 +595,7 @@ bool _getWeather() {
 #    endif
             }
             char httpget[400] = {0};
-            snprintf(httpget, sizeof(httpget), "GET /v1/forecast?latitude=%s&longitude=%s&current=%s%s HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n", config.store.weatherlat,
+            snprintf(httpget, sizeof(httpget), "GET /v1/forecast?latitude=%s&longitude=%s&current=%s%s&timezone=auto HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n", config.store.weatherlat,
                      config.store.weatherlon, open_meteo::CURRENT_FIELDS, units, host);
             client->write(httpget);
 

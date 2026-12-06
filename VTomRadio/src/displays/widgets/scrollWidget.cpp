@@ -350,16 +350,25 @@ int ScrollWidget::_fitPrefix(const char* s, int maxw, bool words) {
 void ScrollWidget::_drawStatic() {
     _spr->fillSprite(_bgcolor);
     if (_smallsize) {
-        if (_spr->textWidth(_text) > _width) {
-            const uint8_t big = _config.textsize;
-            _config.textsize = _smallsize;
+        // kolejno coraz mniejsza czcionka w 1 wierszu (zawsze na srodku wysokosci); 2 wiersze dopiero, gdy nie miesci sie najmniejsza
+        const uint8_t big = _config.textsize;
+        const uint8_t sizes[] = {big, 24, 22, _smallsize};
+        bool          done = false;
+        for (uint8_t i = 0; i < sizeof(sizes) && !done; i++) {
+            if (sizes[i] > big || sizes[i] < _smallsize || (i > 0 && sizes[i] >= sizes[i - 1])) continue;
+            _config.textsize = sizes[i];
             _setTextParams();
-            _drawLines(2, _smallH, (_spr->height() - _smallH * 2) / 2);
-            _config.textsize = big;
-            _setTextParams();
-        } else {
-            _drawLines(1, _textheight, (_spr->height() - _textheight) / 2);
+            if (_spr->textWidth(_text) <= _width) {
+                const uint16_t h = _spr->fontHeight();
+                _drawLines(1, h, (_spr->height() - h) / 2);
+                done = true;
+            }
         }
+        if (!done) { // _config.textsize = _smallsize
+            _drawLines(2, _smallH, (_spr->height() - _smallH * 2) / 2);
+        }
+        _config.textsize = big;
+        _setTextParams();
     } else {
         _drawLines(_lines, _textheight, 0);
     }

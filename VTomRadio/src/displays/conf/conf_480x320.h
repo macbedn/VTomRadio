@@ -136,18 +136,18 @@ const FillConfig    updBarConf    PROGMEM = {{40, 120, 0, WA_LEFT}, 400, 32, tru
 #define LF_COL      178
 #define LF_COLW     286
 #define HIDE_HEAPBAR
-const ScrollConfig metaConf       PROGMEM = {{ 226, 40, 24, WA_LEFT }, 140, false, 238, 0, 0, 0, 1 };
-const ScrollConfig title1Conf     PROGMEM = {{ LF_COL, 84, 26, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 1 };
-const ScrollConfig title2Conf     PROGMEM = {{ LF_COL, 120, 22, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 2 };
-const ScrollConfig weatherConf    PROGMEM = {{ LF_COL, 184, 16, WA_LEFT }, 300, false, LF_COLW, 0, 0, 0, 1 };
-const textBoxConfig ipBoxConf     PROGMEM = {204, 8, 190, 20, 12, WA_LEFT, 0, 0, true, 0, 0};
-const textBoxConfig chBoxConf     PROGMEM = {LF_COL, 42, 40, 26, 16, WA_CENTER, 0, 5, true, 0, 0};
+const ScrollConfig metaConf       PROGMEM = {{ 226, 48, 24, WA_LEFT }, 140, false, 238, 0, 0, 0, 1 };
+const ScrollConfig title1Conf     PROGMEM = {{ LF_COL, 92, 26, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 1 };
+const ScrollConfig title2Conf     PROGMEM = {{ LF_COL, 128, 22, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 2 };
+const ScrollConfig weatherConf    PROGMEM = {{ LF_COL, 190, 16, WA_LEFT }, 300, false, LF_COLW, 0, 0, 0, 1 };
+const textBoxConfig ipBoxConf     PROGMEM = {208, 8, 180, 24, 16, WA_LEFT, 0, 0, true, 0, 0};
+const textBoxConfig chBoxConf     PROGMEM = {LF_COL, 50, 40, 26, 16, WA_CENTER, 0, 5, true, 0, 0};
 const WidgetConfig clockConf      PROGMEM = {16, 236, 2, WA_RIGHT,};
 const WidgetConfig dateConf       PROGMEM = { LF_COL, 290, 16, WA_LEFT };
-const NamedayWidgetConfig namedayConf    PROGMEM = { LF_COL, 180, LF_COLW, 44, 14, 16, WA_LEFT};
-const VolumeWidgetConfig volConf PROGMEM = {400, 8, 64, 20, 12, 2, 1, 8, 10, 14, 3, 0};
-const WifiWidgetConfig wifiConf PROGMEM = {LF_COL, 8, 22, 20, nullptr, nullptr, nullptr, nullptr};
-const BitrateBoxConfig bitrateConf PROGMEM = {62, 262, 14, WA_LEFT, 0, 0, false, 0, 0, 64};
+const NamedayWidgetConfig namedayConf    PROGMEM = { LF_COL, 186, LF_COLW, 44, 14, 16, WA_LEFT};
+const VolumeWidgetConfig volConf PROGMEM = {394, 8, 70, 24, 13, 2, 1, 10, 12, 16, 3, 0};
+const WifiWidgetConfig wifiConf PROGMEM = {LF_COL, 8, 24, 24, nullptr, nullptr, nullptr, nullptr};
+const BitrateBoxConfig bitrateConf PROGMEM = {144 - LF_BR_W, 262, 14, WA_RIGHT, 0, 0, false, 0, 0, 64};
 #define VU_HAS_DUAL_CONF 1
 // left, top, wysokosc slupka, szerokosc slupka, odstep (reszta pol nieuzywana w ukladzie F)
 const VU_WidgetConfig vuConf PROGMEM = {16, 160, 9, 144, 14, 6, 2, 30, 11, 22, 12};

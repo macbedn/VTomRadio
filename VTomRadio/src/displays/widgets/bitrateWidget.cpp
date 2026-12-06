@@ -328,16 +328,16 @@ void BitrateWidget::_drawF() {
     }
     if (_bluetooth) fmt = _btCodec;
     _spr->fillSprite(lfColors.panel);
-    _spr->setTextDatum(lgfx::bottom_left);
+    _spr->setTextDatum(lgfx::bottom_right); // do prawej krawedzi pasa (pod prawa krawedzia logo)
     _spr->setTextColor(lfColors.text, lfColors.panel);
     if (font_vlw_14) _spr->loadFont(font_vlw_14);
     _spr->setTextSize(1);
     if (_bitrate && !_bluetooth) {
         snprintf(_buf, sizeof(_buf), "%u kb/s", (unsigned)_bitrate);
-        _spr->drawString(_buf, 0, LF_BR_H);
+        _spr->drawString(_buf, LF_BR_W, LF_BR_H);
     }
     if (font_vlw_18) _spr->loadFont(font_vlw_18);
-    _spr->drawString(fmt, 0, LF_BR_H - 18);
+    _spr->drawString(fmt, LF_BR_W, LF_BR_H - 18);
     _spr->unloadFont();
     _spr->pushSprite(_box.left, _box.top);
 }

@@ -961,7 +961,7 @@ void Display::loop() {
 
 #    ifndef HIDE_IP
 #        ifdef LAYOUT_F
-    if (false) {
+    if (_ipbox && !network.beginReconnect && WiFi.status() == WL_CONNECTED) { // (MB) uklad F: siec i IP zawsze na zmiane
 #        else
     if (_ipbox && config.store.showSsid && !network.beginReconnect && WiFi.status() == WL_CONNECTED) {
 #        endif
@@ -1186,17 +1186,11 @@ void Display::_setRSSI(int rssi) {
     _rssi->setText(rssiG);
 }
 
-// (MB) Pole IP: w ukladzie F "siec · IP" w pasku stanu, inaczej sam adres.
+// (MB) Pole IP: sam adres (w ukladzie F na zmiane z nazwa sieci co 5 s).
 void Display::_setIpText() {
 #    ifndef HIDE_IP
     if (!_ipbox) return;
-#        ifdef LAYOUT_F
-    char buf[64];
-    snprintf(buf, sizeof(buf), "%s  |  %s", WiFi.SSID().c_str(), config.ipToStr(WiFi.localIP()));
-    _ipbox->setText(buf);
-#        else
     _ipbox->setText(config.ipToStr(WiFi.localIP()), iptxtFmt);
-#        endif
 #    endif
 }
 

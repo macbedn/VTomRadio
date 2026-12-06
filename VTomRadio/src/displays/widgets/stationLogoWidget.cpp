@@ -44,9 +44,49 @@ StationLogoWidget::~StationLogoWidget() {
 #    ifdef LAYOUT_F
 // (MB) Logo 128x128 (SLOGO_W = LF_LOGO) skopiowane do drugiego bufora z rogami zaokraglonymi w kolorze pasa
 // (kolor pasa zalezy od logo, wiec oryginal zostaje bez zmian).
+// (MB) Tlo logo (np. przezroczyste rogi okraglego logo, zamienione przy pobieraniu na kolor tla ekranu) dostaje kolor pasa:
+// zalewanie od czterech rogow, tylko pikseli bliskich kolorowi tla i polaczonych z rogiem (czern w srodku logo zostaje).
+static bool lfNearBg(uint16_t c, int br, int bgc, int bb) {
+    const int r = ((c >> 11) & 31) * 255 / 31, g = ((c >> 5) & 63) * 255 / 63, b = (c & 31) * 255 / 31;
+    return abs(r - br) + abs(g - bgc) + abs(b - bb) <= 40;
+}
+static void lfFillBackground(uint16_t* px, uint16_t panel) {
+    const int      N = LF_LOGO * LF_LOGO;
+    const uint16_t tb = config.theme.background;
+    const int      br = ((tb >> 11) & 31) * 255 / 31, bgc = ((tb >> 5) & 63) * 255 / 63, bb = (tb & 31) * 255 / 31;
+    uint16_t* q = (uint16_t*)ps_malloc(N * sizeof(uint16_t)); // kolejka pikseli
+    uint8_t*  seen = (uint8_t*)ps_calloc(N / 8, 1);
+    if (!q || !seen) {
+        free(q);
+        free(seen);
+        return;
+    }
+    int head = 0, tail = 0;
+    auto push = [&](int i) {
+        if (seen[i >> 3] & (1 << (i & 7))) return;
+        seen[i >> 3] |= 1 << (i & 7);
+        if (lfNearBg(px[i], br, bgc, bb)) q[tail++] = i;
+    };
+    push(0);
+    push(LF_LOGO - 1);
+    push(N - LF_LOGO);
+    push(N - 1);
+    while (head < tail) {
+        const int i = q[head++], x = i % LF_LOGO, y = i / LF_LOGO;
+        px[i] = panel;
+        if (x > 0) push(i - 1);
+        if (x < LF_LOGO - 1) push(i + 1);
+        if (y > 0) push(i - LF_LOGO);
+        if (y < LF_LOGO - 1) push(i + LF_LOGO);
+    }
+    free(q);
+    free(seen);
+}
+
 static void lfScaleLogo(const uint16_t* src, uint16_t* dst, uint16_t bg) {
     static_assert(SLOGO_W == LF_LOGO && SLOGO_H == LF_LOGO, "uklad F wymaga logo 128x128");
     memcpy(dst, src, LF_LOGO * LF_LOGO * 2);
+    lfFillBackground(dst, bg);
     const int r = 10;
     for (int y = 0; y < r; y++)
         for (int x = 0; x < r; x++) {

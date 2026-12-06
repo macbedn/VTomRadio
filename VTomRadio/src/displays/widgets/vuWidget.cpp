@@ -248,7 +248,7 @@ void VuWidget::_draw() {
     }
 
 #ifdef LAYOUT_F
-    _drawF(measLpx, measRpx);
+    _drawF(measLpx, measRpx, peakL, peakR);
     return;
 #endif
     /*************************************  A VU savok rajzolasa  ***************************************/
@@ -570,31 +570,45 @@ void VuWidget::loop() {
 #ifdef LAYOUT_F
 // (MB) UKLAD F: dwa pionowe slupki w lewym pasie. vuConf: width = wysokosc slupka, height = szerokosc, space = odstep.
 // Rysuje tylko zmiane (przyrost: kolor VU, spadek: kolor toru), bez sprite'a i bez wysylania calego slupka.
-void VuWidget::_barF(int16_t x, uint16_t v, uint16_t& shown) {
+void VuWidget::_barF(int16_t x, uint16_t v, uint16_t& shown, uint16_t peak, int16_t& shownPeak) {
     // segmenty jak w diodowym wskazniku: LF_SEG px swiatla + LF_SEGGAP px przerwy, liczone od dolu
+    // (MB) szczyt: jeden segment w jasnym odcieniu (lfColors.text), rysowany tylko przy wlaczonym "VU peak"
     const int16_t  top = _vuConf.top;
     const uint16_t H = _vuConf.width, W = _vuConf.height;
     const uint16_t step = LF_SEG + LF_SEGGAP, n = H / step;
     uint16_t       lit = (uint32_t)v * n / (H ? H : 1);
     if (lit > n) lit = n;
+    int16_t pk = -1;
+    if (config.store.vuPeak && peak > 0) {
+        pk = (int16_t)(((uint32_t)peak * n + H - 1) / (H ? H : 1)) - 1; // segment, w ktorym lezy szczyt
+        if (pk >= (int16_t)n) pk = n - 1;
+        if (pk < (int16_t)lit) pk = lit ? lit - 1 : -1; // szczyt nie nizej niz wierzch slupka
+    }
+    auto seg = [&](int16_t i) {
+        if (i < 0 || i >= (int16_t)n) return;
+        const int16_t y = top + H - (i + 1) * step + LF_SEGGAP;
+        dsp.fillRect(x, y, W, LF_SEG, i == pk ? lfColors.text : (i < (int16_t)lit ? lfColors.vu : lfColors.track));
+    };
     const bool full = shown == 0xFFFF;
     if (full) dsp.fillRect(x, top, W, H, lfColors.panel);
     const uint16_t from = full ? 0 : min(lit, shown), to = full ? n : max(lit, shown);
-    for (uint16_t i = from; i < to; i++) {
-        const int16_t y = top + H - (i + 1) * step + LF_SEGGAP;
-        dsp.fillRect(x, y, W, LF_SEG, i < lit ? lfColors.vu : lfColors.track);
+    for (uint16_t i = from; i < to; i++) seg(i);
+    if (!full && shownPeak != pk) {
+        seg(shownPeak); // stary szczyt wraca do zwyklego koloru
+        seg(pk);
     }
     shown = lit;
+    shownPeak = pk;
 }
 
-void VuWidget::_drawF(uint16_t l, uint16_t r) {
+void VuWidget::_drawF(uint16_t l, uint16_t r, uint16_t pl, uint16_t pr) {
     if (_fVer != lfVersion) {
         _fVer = lfVersion;
         _fL = _fR = 0xFFFF;
     }
     dsp.startWrite();
-    _barF(_vuConf.left, l, _fL);
-    _barF(_vuConf.left + _vuConf.height + _vuConf.space, r, _fR);
+    _barF(_vuConf.left, l, _fL, pl, _fPL);
+    _barF(_vuConf.left + _vuConf.height + _vuConf.space, r, _fR, pr, _fPR);
     dsp.endWrite();
 }
 #endif

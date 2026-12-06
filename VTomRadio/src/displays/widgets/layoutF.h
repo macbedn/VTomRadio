@@ -11,7 +11,7 @@
 
 struct LayoutFColors {
     uint16_t panel; // tlo pasa (ciemny odcien z logo)
-    uint16_t track; // pusty tor VU (jeszcze ciemniejszy)
+    uint16_t track; // zgaszone segmenty VU (przygaszony odcien z logo)
     uint16_t vu;    // slupki VU i nazwa stacji (jasny odcien z logo)
     uint16_t text;  // napisy w pasie (kodek)
 };

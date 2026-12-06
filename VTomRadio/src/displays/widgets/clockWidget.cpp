@@ -271,7 +271,7 @@ void ClockWidget::_drawShortDateSSD1322() {
 
 #ifdef LAYOUT_F
 // (MB) UKLAD F: godzina bez sekund i bez migajacego dwukropka (rysowanie raz na minute),
-// czcionka "sekundowa" stylu zegara (ok. 45 px), wyrownana do prawej; data po lewej, w tym samym wierszu.
+// duza czcionka stylu zegara, wyrownana do prawej; data po lewej, w tym samym wierszu.
 void ClockWidget::_printClockF(bool redraw) {
     if (!redraw && _drawTimeinfo.tm_min == _fMin && _drawTimeinfo.tm_hour == _fHour) return;
     _fMin = _drawTimeinfo.tm_min;
@@ -286,8 +286,8 @@ void ClockWidget::_printClockF(bool redraw) {
         _fSpr->setColorDepth(16);
         _fSpr->setPsram(true);
     }
-    if (_fFont != font_vlw_clock_sec || !_fSpr->getBuffer()) {
-        _fFont = font_vlw_clock_sec;
+    if (_fFont != font_vlw_clock || !_fSpr->getBuffer()) {
+        _fFont = font_vlw_clock; // duza czcionka zegara (ok. 70 px)
         if (_fFont) _fSpr->loadFont((const uint8_t*)_fFont);
         else _fSpr->setTextSize(3);
         const uint16_t w = _fSpr->textWidth("88:88") + 4, h = _fSpr->fontHeight();

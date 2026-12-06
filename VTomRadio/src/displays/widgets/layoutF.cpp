@@ -52,7 +52,7 @@ static bool lfSet(const LayoutFColors& c) {
 
 bool lfColorsDefault() {
     // grafit + bursztyn (jak w makiecie dla logo bez koloru)
-    return lfSet({lfRgb(0.141f, 0.149f, 0.165f), lfRgb(0.090f, 0.094f, 0.106f), lfRgb(0.949f, 0.647f, 0.255f), lfRgb(0.788f, 0.780f, 0.753f)});
+    return lfSet({lfRgb(0.063f, 0.067f, 0.075f), lfRgb(0.165f, 0.125f, 0.070f), lfRgb(0.949f, 0.647f, 0.255f), lfRgb(0.788f, 0.780f, 0.753f)});
 }
 
 bool lfColorsFromLogo(const uint16_t* px, int w, int h) {
@@ -82,7 +82,8 @@ bool lfColorsFromLogo(const uint16_t* px, int w, int h) {
     float hh, l, s;
     lfToHls(sumR[best] / sumW[best], sumG[best] / sumW[best], sumB[best] / sumW[best], hh, l, s);
     if (hh > 0.11f && hh < 0.19f) hh = 0.095f; // zolty po przyciemnieniu robi sie oliwkowy: przesuniecie do bursztynu
-    return lfSet({lfHls(hh, 0.16f, fminf(s, 0.5f)), lfHls(hh, 0.09f, fminf(s, 0.45f)), lfHls(hh, 0.74f, fminf(s, 0.75f)),
+    // ekran radia pokazuje ciemne odcienie duzo jasniej niz monitor: pas prawie czarny, zgaszone segmenty VU jak przygaszone diody
+    return lfSet({lfHls(hh, 0.065f, fminf(s, 0.55f)), lfHls(hh, 0.15f, fminf(s, 0.5f)), lfHls(hh, 0.70f, fminf(s, 0.8f)),
                   lfHls(hh, 0.84f, fminf(s, 0.4f))});
 }
 

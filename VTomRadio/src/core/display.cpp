@@ -1192,7 +1192,7 @@ void Display::_setIpText() {
     if (!_ipbox) return;
 #        ifdef LAYOUT_F
     char buf[64];
-    snprintf(buf, sizeof(buf), "%s Â· %s", WiFi.SSID().c_str(), config.ipToStr(WiFi.localIP()));
+    snprintf(buf, sizeof(buf), "%s  |  %s", WiFi.SSID().c_str(), config.ipToStr(WiFi.localIP()));
     _ipbox->setText(buf);
 #        else
     _ipbox->setText(config.ipToStr(WiFi.localIP()), iptxtFmt);

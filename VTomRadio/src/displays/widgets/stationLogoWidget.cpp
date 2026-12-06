@@ -44,10 +44,23 @@ StationLogoWidget::~StationLogoWidget() {
 #    ifdef LAYOUT_F
 // (MB) Logo 64x64 powiekszone 2x (kazdy piksel 2x2) do 128x128, rogi zaokraglone w kolorze pasa.
 static void lfScaleLogo(const uint16_t* src, uint16_t* dst, uint16_t bg) {
+    // wygladzanie (dwuliniowe) zamiast kanciastych pikseli 2x2
     for (int y = 0; y < LF_LOGO; y++) {
-        const uint16_t* s = src + (y >> 1) * SLOGO_W;
-        uint16_t*       d = dst + y * LF_LOGO;
-        for (int x = 0; x < LF_LOGO; x++) d[x] = s[x >> 1];
+        int       sy = y - 1;
+        const int y0 = sy < 0 ? 0 : sy >> 1, y1 = (y0 + 1 < SLOGO_H) ? y0 + 1 : y0;
+        const int fy = sy < 0 ? 0 : ((sy & 1) ? 3 : 1); // waga dolnego wiersza w czwartych
+        uint16_t* d = dst + y * LF_LOGO;
+        for (int x = 0; x < LF_LOGO; x++) {
+            int       sx = x - 1;
+            const int x0 = sx < 0 ? 0 : sx >> 1, x1 = (x0 + 1 < SLOGO_W) ? x0 + 1 : x0;
+            const int fx = sx < 0 ? 0 : ((sx & 1) ? 3 : 1);
+            const uint16_t a = src[y0 * SLOGO_W + x0], b = src[y0 * SLOGO_W + x1], c = src[y1 * SLOGO_W + x0], e = src[y1 * SLOGO_W + x1];
+            const int wa = (4 - fx) * (4 - fy), wb = fx * (4 - fy), wc = (4 - fx) * fy, we = fx * fy;
+            const int r = ((a >> 11) * wa + (b >> 11) * wb + (c >> 11) * wc + (e >> 11) * we + 8) >> 4;
+            const int g = (((a >> 5) & 63) * wa + ((b >> 5) & 63) * wb + ((c >> 5) & 63) * wc + ((e >> 5) & 63) * we + 8) >> 4;
+            const int bl = ((a & 31) * wa + (b & 31) * wb + (c & 31) * wc + (e & 31) * we + 8) >> 4;
+            d[x] = (uint16_t)((r << 11) | (g << 5) | bl);
+        }
     }
     const int r = 10;
     for (int y = 0; y < r; y++)

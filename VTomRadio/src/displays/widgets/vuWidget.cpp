@@ -571,18 +571,20 @@ void VuWidget::loop() {
 // (MB) UKLAD F: dwa pionowe slupki w lewym pasie. vuConf: width = wysokosc slupka, height = szerokosc, space = odstep.
 // Rysuje tylko zmiane (przyrost: kolor VU, spadek: kolor toru), bez sprite'a i bez wysylania calego slupka.
 void VuWidget::_barF(int16_t x, uint16_t v, uint16_t& shown) {
+    // segmenty jak w diodowym wskazniku: LF_SEG px swiatla + LF_SEGGAP px przerwy, liczone od dolu
     const int16_t  top = _vuConf.top;
     const uint16_t H = _vuConf.width, W = _vuConf.height;
-    if (v > H) v = H;
-    if (shown == 0xFFFF) { // pelne rysowanie (nowy kolor pasa albo pierwszy raz)
-        if (H > v) dsp.fillRect(x, top, W, H - v, lfColors.track);
-        if (v) dsp.fillRect(x, top + H - v, W, v, lfColors.vu);
-    } else if (v > shown) {
-        dsp.fillRect(x, top + H - v, W, v - shown, lfColors.vu);
-    } else if (v < shown) {
-        dsp.fillRect(x, top + H - shown, W, shown - v, lfColors.track);
+    const uint16_t step = LF_SEG + LF_SEGGAP, n = H / step;
+    uint16_t       lit = (uint32_t)v * n / (H ? H : 1);
+    if (lit > n) lit = n;
+    const bool full = shown == 0xFFFF;
+    if (full) dsp.fillRect(x, top, W, H, lfColors.panel);
+    const uint16_t from = full ? 0 : min(lit, shown), to = full ? n : max(lit, shown);
+    for (uint16_t i = from; i < to; i++) {
+        const int16_t y = top + H - (i + 1) * step + LF_SEGGAP;
+        dsp.fillRect(x, y, W, LF_SEG, i < lit ? lfColors.vu : lfColors.track);
     }
-    shown = v;
+    shown = lit;
 }
 
 void VuWidget::_drawF(uint16_t l, uint16_t r) {
@@ -590,7 +592,6 @@ void VuWidget::_drawF(uint16_t l, uint16_t r) {
         _fVer = lfVersion;
         _fL = _fR = 0xFFFF;
     }
-    if (l == _fL && r == _fR) return;
     dsp.startWrite();
     _barF(_vuConf.left, l, _fL);
     _barF(_vuConf.left + _vuConf.height + _vuConf.space, r, _fR);

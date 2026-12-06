@@ -135,6 +135,17 @@ void VuWidget::switchMode(bool bidirectional) {
 
     if (_bidirectional == newMode) { return; }
 
+#ifdef LAYOUT_F
+    // (MB) uklad F: inna szerokosc slupkow = pas pod logo od nowa (VU i kodek)
+    _bidirectional = newMode;
+    _vuConf = _bidirectional ? _vuConfBidirectional : _vuConfNormal;
+    _config.left = _vuConf.left;
+    _config.top = _vuConf.top;
+    dsp.fillRect(0, _vuConf.top, LF_PANEL_W, _vuConf.width, lfColors.panel);
+    _fL = _fR = 0xFFFF;
+    lfVersion++;
+    return;
+#endif
     _clear();
     _bidirectional = newMode;
     _vuConf = _bidirectional ? _vuConfBidirectional : _vuConfNormal;
@@ -573,9 +584,13 @@ void VuWidget::loop() {
 void VuWidget::_barF(int16_t x, uint16_t v, uint16_t& shown, uint16_t peak, int16_t& shownPeak) {
     // segmenty jak w diodowym wskazniku: LF_SEG px swiatla + LF_SEGGAP px przerwy, liczone od dolu
     // (MB) szczyt: jeden segment w jasnym odcieniu (lfColors.text), rysowany tylko przy wlaczonym "VU peak"
+    // (MB) tryb dwukierunkowy: lustrzanie od srodka wysokosci, jednoczesnie w gore i w dol
     const int16_t  top = _vuConf.top;
     const uint16_t H = _vuConf.width, W = _vuConf.height;
-    const uint16_t step = LF_SEG + LF_SEGGAP, n = H / step;
+    const uint16_t step = LF_SEG + LF_SEGGAP;
+    const bool     mirror = _bidirectional;
+    const int16_t  c = top + H / 2;
+    const uint16_t n = mirror ? (H / 2 - LF_SEGGAP / 2 + LF_SEGGAP) / step : H / step;
     uint16_t       lit = (uint32_t)v * n / (H ? H : 1);
     if (lit > n) lit = n;
     int16_t pk = -1;
@@ -586,8 +601,13 @@ void VuWidget::_barF(int16_t x, uint16_t v, uint16_t& shown, uint16_t peak, int1
     }
     auto seg = [&](int16_t i) {
         if (i < 0 || i >= (int16_t)n) return;
-        const int16_t y = top + H - (i + 1) * step + LF_SEGGAP;
-        dsp.fillRect(x, y, W, LF_SEG, i == pk ? lfColors.text : (i < (int16_t)lit ? lfColors.vu : lfColors.track));
+        const uint16_t col = i == pk ? lfColors.text : (i < (int16_t)lit ? lfColors.vu : lfColors.track);
+        if (mirror) {
+            dsp.fillRect(x, c - LF_SEGGAP / 2 - (i + 1) * LF_SEG - i * LF_SEGGAP, W, LF_SEG, col); // w gore
+            dsp.fillRect(x, c + LF_SEGGAP / 2 + i * step, W, LF_SEG, col);                           // w dol
+        } else {
+            dsp.fillRect(x, top + H - (i + 1) * step + LF_SEGGAP, W, LF_SEG, col);
+        }
     };
     const bool full = shown == 0xFFFF;
     if (full) dsp.fillRect(x, top, W, H, lfColors.panel);

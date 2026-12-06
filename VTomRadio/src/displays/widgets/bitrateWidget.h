@@ -23,8 +23,8 @@ class BitrateWidget : public Widget {
     void setBluetoothInfo(const char* codec);
     void refresh();
 #    ifdef LAYOUT_F
-#        define LF_BR_W 76
-#        define LF_BR_H 42
+#        define LF_BR_W 76 // (nieuzywane: szerokosc liczona od prawej krawedzi VU)
+#        define LF_BR_H 72 // wysokosc pola kodeka i kb/s (dol rowno z dolem VU)
     void loop() override;
 #    endif
 
@@ -48,6 +48,7 @@ class BitrateWidget : public Widget {
     void _clear();
 #    ifdef LAYOUT_F
     uint32_t _fVer = 0;
+    int16_t  _fx = -1, _fy = -1; // gdzie stoi pole kodeka (zalezy od szerokosci VU)
     void     _drawF();
 #    endif
 };

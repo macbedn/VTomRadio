@@ -311,10 +311,35 @@ void BitrateWidget::loop() {
     if (_active && _fVer != lfVersion) _draw();
 }
 
+static const uint8_t* lfFontBySize(uint8_t sz) {
+    switch (sz) {
+        case 14: return font_vlw_14;
+        case 16: return font_vlw_16;
+        case 18: return font_vlw_18;
+        case 20: return font_vlw_20;
+        case 22: return font_vlw_22;
+        case 24: return font_vlw_24;
+        case 26: return font_vlw_26;
+        case 36: return font_vlw_36;
+        default: return nullptr;
+    }
+}
+
+// (MB) Kodek (duzy) nad kb/s (troche wiekszy niz dawniej), blok na srodku miedzy prawa krawedzia VU
+// a prawym brzegiem pasa: odstep od VU = odstep od brzegu. Kodek dobrany tak, by nie byl szerszy niz kb/s.
 void BitrateWidget::_drawF() {
     _fVer = lfVersion;
-    _ensureSprite(LF_BR_W, LF_BR_H);
+    VU_WidgetConfig vc;
+    memcpy_P(&vc, config.store.vuBidirectional ? &vuConfBidirectional : &vuConf, sizeof(vc));
+    const int16_t x0 = vc.left + vc.height * 2 + vc.space; // prawa krawedz VU
+    const int16_t w = LF_PANEL_W - x0, h = LF_BR_H;
+    const int16_t y0 = vc.top + vc.width - h;
+    if (w < 20) return;
+    if (_spr && _spr->getBuffer() && (_fx != x0 || _fy != y0)) _clear();
+    _ensureSprite(w, h);
     if (!_spr || !_spr->getBuffer()) return;
+    _fx = x0;
+    _fy = y0;
     const char* fmt = "---";
     switch (_format) {
         case BF_MP3: fmt = "MP3"; break;
@@ -328,22 +353,43 @@ void BitrateWidget::_drawF() {
     }
     if (_bluetooth) fmt = _btCodec;
     _spr->fillSprite(lfColors.panel);
-    _spr->setTextDatum(lgfx::bottom_right); // do prawej krawedzi pasa (pod prawa krawedzia logo)
     _spr->setTextColor(lfColors.text, lfColors.panel);
-    if (font_vlw_14) _spr->loadFont(font_vlw_14);
     _spr->setTextSize(1);
+    _spr->setTextDatum(lgfx::bottom_center);
+    const int16_t avail = w - 2 * 10; // co najmniej 10 px od VU i od brzegu
+    int16_t       bw = 0, bh = 0;
     if (_bitrate && !_bluetooth) {
         snprintf(_buf, sizeof(_buf), "%u kb/s", (unsigned)_bitrate);
-        _spr->drawString(_buf, LF_BR_W, LF_BR_H);
+        static const uint8_t bsz[] = {20, 18, 16, 14};
+        for (uint8_t sz : bsz) {
+            const uint8_t* f = lfFontBySize(sz);
+            if (!f) continue;
+            _spr->loadFont(f);
+            bw = _spr->textWidth(_buf);
+            bh = _spr->fontHeight();
+            if (bw <= avail) break;
+        }
+        _spr->drawString(_buf, w / 2, h);
     }
-    if (font_vlw_18) _spr->loadFont(font_vlw_18);
-    _spr->drawString(fmt, LF_BR_W, LF_BR_H - 18);
+    const int16_t cmax = bw ? min<int16_t>(bw, avail) : avail;
+    static const uint8_t csz[] = {36, 26, 24, 22, 20, 18, 16};
+    for (uint8_t sz : csz) {
+        const uint8_t* f = lfFontBySize(sz);
+        if (!f) continue;
+        _spr->loadFont(f);
+        if (_spr->textWidth(fmt) <= cmax) break;
+    }
+    _spr->drawString(fmt, w / 2, h - bh - (bh ? 2 : 0));
     _spr->unloadFont();
-    _spr->pushSprite(_box.left, _box.top);
+    _spr->pushSprite(_fx, _fy);
 }
 #    endif
 
 void BitrateWidget::_clear() {
+#    ifdef LAYOUT_F
+    if (_spr && _spr->getBuffer() && _fx >= 0) dsp.fillRect(_fx, _fy, _spr->width(), _spr->height(), lfColors.panel);
+    return;
+#    endif
     if (_spr) {
         dsp.fillRect(_config.left, _config.top, _spr->width(), _spr->height(), config.theme.background);
     }

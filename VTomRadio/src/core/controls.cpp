@@ -282,8 +282,10 @@ void encodersLoop(myEncoder* enc, bool first) {
     int8_t delta = enc->encoderChanged();
     if (delta == 0) { return; }
 #    if LVGL_UI_AVAILABLE
-    // (MB) Lista stacji: enkoder idzie starą, bezpośrednią drogą (controlsEvent -> DRAWPLAYLIST),
-    // bez schowka LVGL odczytywanego co takt. Mniejsze opóźnienie.
+    if (display.mode() == STATIONS && lvgl_ui::active() && (!useIndependentEncoders() || !first)) {
+        lvgl_ui::encoderStep(delta);
+        return;
+    }
     if (display.mode() == MENU && lvgl_ui::active()) {
         lvgl_ui::encoderStep(delta);
         return;
@@ -597,7 +599,7 @@ void irLoop() {
                         }
                         case IR_MENU: display.putRequest(NEWMODE, MENU); break;
                         case IR_SRC: display.putRequest(NEWMODE, INPUTSELECT); break;
-                        case IR_MUTE: { // (MB) wyciszenie
+                        case IR_MUTE: { // (MB) mute / unmute
                             if (display.mode() == NUMBERS) {
                                 display.numOfNextStation = 0;
                             }

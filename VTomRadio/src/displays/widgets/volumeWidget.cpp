@@ -97,7 +97,7 @@ void VolumeWidget::_drawIcon(int startX) {
     _spr.drawLine(hornX_start, hornY_bottom_start, hornX_end, hornY_bottom_end, c); // Tölcsér alsó
     _spr.drawLine(hornX_end, hornY_top_end, hornX_end, hornY_bottom_end, c);        // Tölcsér záró
 
-    // (MB) Wyciszenie: czerwony ukosny przekreslnik przez glosnik (3 px grubosci)
+    // (MB) Mute: diagonal line across the speaker icon (3 px wide, vol_high color)
     if (_muted) {
         uint16_t m = config.theme.vol_high;
         int x0 = startX - 1, y0 = y - 1, x1 = hornX_end + 1, y1 = y + _conf.iconH;

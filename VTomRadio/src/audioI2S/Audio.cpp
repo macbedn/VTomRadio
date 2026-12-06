@@ -34,10 +34,10 @@ constexpr size_t m_frameSizeVORBIS = UINT16_MAX; // OGG length is normally 4080 
 constexpr size_t m_outbuffSize = 4608 * 2;
 constexpr size_t m_resamplesBuffSize = m_outbuffSize * 8; // SRmin: 6KHz -> SRmax: 48K
 
-// (MB) 6144: przy 3500 zostawało tylko ~300 B zapasu (AAC/HLS), groził restart. Miejsce na to jest, bo bufory
-// połączeń https są teraz w PSRAM (main.cpp, tlsCalloc). Wcześniej: 3500, bo 8192 zabierało RAM potrzebną dla HTTPS.
+// (MB) 6144: with 3500 only ~300 B of stack was left (AAC/HLS), risk of a stack overflow and restart.
+// There is room for it now, because the TLS (https) buffers are in PSRAM (main.cpp, tlsCalloc).
+// Before: 3500, because 8192 was consuming RAM needed for HTTPS connections.
 constexpr size_t AUDIO_STACK_SIZE = 6144;
-
 // (MB) Licznik przerw dźwięku dla /cpu: wyjście I2S (DMA) nie dostało nowych danych na czas
 // (kolejka zwolnionych buforów DMA pełna = przetwornik gra ciszę). Liczy także przy zatrzymanym odtwarzaniu,
 // więc /cpu bierze pod uwagę tylko przyrosty w czasie grania.
@@ -842,9 +842,13 @@ bool Audio::connecttohost(const char* host, const char* user, const char* pwd) {
 
     c_host.trim();
 
-    if (!m_f_internalConnect) { // a new station from outside: fresh connection budget
-        m_connAttempts = 1;
-        m_f_connGaveUp = false;
+    if (!m_f_internalConnect) {
+        if (m_f_continueConnBudget) { // automatic restart of the same station: it counts against the current budget
+            if (!countConnectAttempt()) return false;
+        } else { // a new station from outside: fresh connection budget
+            m_connAttempts = 1;
+            m_f_connGaveUp = false;
+        }
     }
 
     if (c_host.strlen() < 8) {
@@ -994,7 +998,7 @@ bool Audio::retryConnect(const char* host) {
 
 void Audio::giveUpConnecting() {
     AUDIO_LOG_ERROR("no working connection after {} attempts, giving up", m_connAttempts);
-    m_connAttempts = 0;
+    m_connAttempts = MAX_CONNECT_ATTEMPTS; // a queued automatic restart must not start a new round
     stopSong();
     m_dataMode = AUDIO_NONE;
     m_f_connGaveUp = true;
@@ -3687,12 +3691,7 @@ void Audio::loop() {
         switch (m_dataMode) {
             case HTTP_RESPONSE_HEADER:
                 if (!parseHttpResponseHeader()) {
-                    if (m_lVar.count < 3) {
-                        m_lVar.count++;
-                        connecttohost(m_lastHost.get());
-                    } else {
-                        stopSong();
-                    }
+                    if (!m_f_connGaveUp) retryConnect(m_lastHost.get()); // reload the playlist within the connection budget
                 } else {
                     m_lVar.count = 0;
                     m_f_firstCall = true; // read ID3 header in processWebStreamHLS/TS()
@@ -3731,6 +3730,7 @@ void Audio::loop() {
                 if (m_f_continue) { // at this point m_f_continue is true, means processWebStream() needs more data
                     m_dataMode = AUDIO_PLAYLISTDATA;
                     m_f_continue = false;
+                    m_connAttempts = 0; // a whole segment arrived: the next playlist and segment requests get a fresh budget
                 }
                 break;
         }
@@ -4637,6 +4637,7 @@ void Audio::processWebFile() {
             if (m_resumeFilePos == -1) {
                 if (InBuff.bufferFilled() > 2 * InBuff.getMaxBlockSize()) {
                     m_f_stream = true;
+                    m_connAttempts = 0; // the connection works: a later automatic restart gets a fresh budget
                     info(*this, evt_info, "stream ready");
                 }
             }
@@ -5197,14 +5198,17 @@ bool Audio::parseHttpResponseHeader() { // this is the response to a GET / reque
                                 m_f_m3u8data = true;
                             }
                             if (!countConnectAttempt()) return false; // redirect loop
-                            httpPrint(c_host);
+                            if (!httpPrint(c_host)) { // redirect target unreachable: start again from the original URL
+                                retryConnect(m_lastHost.c_get());
+                                return true;
+                            }
                             while (m_client->available()) audioFileRead(); // empty client buffer
                             return true;
                         }
                     }
                     info(*this, evt_info, "redirect to new host \"{}\"", c_host);
                     if (!countConnectAttempt()) return false; // redirect loop
-                    httpPrint(c_host);
+                    if (!httpPrint(c_host)) retryConnect(m_lastHost.c_get()); // redirect target unreachable: start again
                     return true;
                 }
             } else {

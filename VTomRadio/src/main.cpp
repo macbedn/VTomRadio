@@ -35,9 +35,10 @@
 
 extern __attribute__((weak)) void radio_on_setup();
 
-// (MB) Połączenia szyfrowane (https, TLS) biorą pamięć z PSRAM zamiast z małej RAM wewnętrznej.
-// Jedno połączenie to ok. 45 KB; w RAM wewnętrznej brakowało miejsca i stacje https nie startowały
-// ("SSL - Memory allocation failed"). Gdy PSRAM się skończy, bierze RAM wewnętrzną jak dawniej.
+// (MB) TLS (https) buffers are allocated in PSRAM instead of the small internal RAM.
+// One https connection needs about 45 KB; in internal RAM this could fail with
+// "SSL - Memory allocation failed" and the station did not start.
+// If PSRAM is full, internal RAM is used as before.
 #include "mbedtls/platform.h"
 #include "esp_heap_caps.h"
 static void* tlsCalloc(size_t n, size_t size) {
@@ -140,7 +141,7 @@ static void revealDisplayBacklight(bool forceOn) {
 
 /*******************************************  SETUP *******************************************/
 void setup() {
-    mbedtls_platform_set_calloc_free(tlsCalloc, tlsFree); // (MB) TLS w PSRAM, przed pierwszym połączeniem
+    mbedtls_platform_set_calloc_free(tlsCalloc, tlsFree); // (MB) TLS buffers in PSRAM, before the first connection
     Serial.begin(115200);
 #if defined(CONFIG_IDF_TARGET_ESP32S3) && ENC2_BTNR == 20
     // Release native USB pads for the encoder; native USB is unavailable.

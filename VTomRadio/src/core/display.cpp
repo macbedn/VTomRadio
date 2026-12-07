@@ -1370,9 +1370,17 @@ void Display::_station() {
 void Display::_channel() {
     if (!_chbox) { return; }
     if (config.getMode() == PM_BLUETOOTH) {
+#    ifdef LAYOUT_F
+        _chbox->setText("BT"); // (MB) uklad F: waska plakietka, zrodlo pokazuje plakietka nad kodekiem
+#    else
         _chbox->setText("BT-Input");
+#    endif
     } else if (config.getMode() == PM_SDCARD) {
+#    ifdef LAYOUT_F
+        _chbox->setText(config.lastStation(), "%d"); // (MB)
+#    else
         _chbox->setText(config.lastStation(), "SD:%d");
+#    endif
     } else {
 #    ifdef LAYOUT_F
         _chbox->setText(config.lastStation(), "%d"); // (MB) uklad F: sam numer na plakietce przed nazwa

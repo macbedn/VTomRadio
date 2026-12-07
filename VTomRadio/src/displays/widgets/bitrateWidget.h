@@ -49,7 +49,9 @@ class BitrateWidget : public Widget {
 #    ifdef LAYOUT_F
     uint32_t _fVer = 0;
     int16_t  _fx = -1, _fy = -1; // gdzie stoi pole kodeka (zalezy od szerokosci VU)
+    uint8_t  _fSrc = 0xFF;       // zrodlo dzwieku na plakietce (0 WEB, 1 SD, 2 BT, 3 DLNA)
     void     _drawF();
+    void     _drawSourceF(int16_t w, int16_t h); // plakietka zrodla nad kodekiem
 #    endif
 };
 

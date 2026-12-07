@@ -307,8 +307,70 @@ void BitrateWidget::_draw() {
 
 #    ifdef LAYOUT_F
 // (MB) UKLAD F: kodek i kb/s zwyklym napisem w lewym pasie (bez ramki), kolory z logo.
+static uint8_t lfSource() {
+    if (config.getMode() == PM_SDCARD) return 1;
+    if (config.getMode() == PM_BLUETOOTH) return 2;
+    if (config.isDlnaMode()) return 3;
+    return 0;
+}
+
 void BitrateWidget::loop() {
-    if (_active && _fVer != lfVersion) _draw();
+    if (_active && (_fVer != lfVersion || _fSrc != lfSource())) _draw();
+}
+
+// (MB) Plakietka zrodla (WEB / SD / BT / DLNA) w gornej czesci pola: ramka w kolorze zgaszonych segmentow VU,
+// mala ikona i napis. Wysokosc h: od gory VU do bloku kodeka.
+void BitrateWidget::_drawSourceF(int16_t w, int16_t h) {
+    _fSrc = lfSource();
+    const int16_t bw = w - 2 * 10, bh = 32, bx = 10, by = 0;
+    const uint16_t bg = lfColors.track, fg = lfColors.vu;
+    _spr->fillRoundRect(bx, by, bw, bh, 6, bg);
+    static const char* const names[] = {"WEB", "SD", "BT", "DLNA"};
+    const char* name = names[_fSrc & 3];
+    // ikona 22x22 po lewej, napis po prawej, calosc na srodku ramki
+    if (font_vlw_18) _spr->loadFont(font_vlw_18);
+    const int16_t tw = _spr->textWidth(name), iw = 22, gap = 6;
+    const int16_t ix = bx + (bw - iw - gap - tw) / 2, iy = by + (bh - 22) / 2, cx = ix + 11, cy = iy + 11;
+    switch (_fSrc) {
+        case 1: { // karta SD
+            const int l = cx - 8, t = iy + 1;
+            _spr->fillRoundRect(l, t, 16, 20, 2, fg);
+            _spr->fillTriangle(l + 11, t, l + 16, t, l + 16, t + 5, bg);
+            for (int i = 0; i < 3; i++) _spr->fillRect(l + 3 + i * 4, t + 3, 2, 5, bg);
+            break;
+        }
+        case 2: { // znak Bluetooth
+            const int top = iy + 1, bot = iy + 21, hw = 6, up = top + 5, lo = bot - 5;
+            _spr->drawWideLine(cx, top, cx, bot, 1.3f, fg);
+            _spr->drawWideLine(cx, top, cx + hw, up, 1.3f, fg);
+            _spr->drawWideLine(cx + hw, up, cx - hw, lo, 1.3f, fg);
+            _spr->drawWideLine(cx - hw, up, cx + hw, lo, 1.3f, fg);
+            _spr->drawWideLine(cx + hw, lo, cx, bot, 1.3f, fg);
+            break;
+        }
+        case 3: { // DLNA: trzy polaczone wezly
+            _spr->drawWideLine(cx, iy + 5, cx - 7, iy + 17, 1.2f, fg);
+            _spr->drawWideLine(cx, iy + 5, cx + 7, iy + 17, 1.2f, fg);
+            _spr->drawWideLine(cx - 7, iy + 17, cx + 7, iy + 17, 1.2f, fg);
+            _spr->fillCircle(cx, iy + 5, 4, fg);
+            _spr->fillCircle(cx - 7, iy + 17, 4, fg);
+            _spr->fillCircle(cx + 7, iy + 17, 4, fg);
+            break;
+        }
+        default: { // WEB: globus
+            _spr->drawCircle(cx, cy, 10, fg);
+            _spr->drawCircle(cx, cy, 9, fg);
+            _spr->drawEllipse(cx, cy, 4, 10, fg);
+            _spr->drawFastHLine(cx - 10, cy, 21, fg);
+            _spr->drawFastHLine(cx - 8, cy - 5, 17, fg);
+            _spr->drawFastHLine(cx - 8, cy + 5, 17, fg);
+            break;
+        }
+    }
+    _spr->setTextColor(lfColors.text, bg);
+    _spr->setTextDatum(lgfx::middle_left);
+    _spr->drawString(name, ix + iw + gap, by + bh / 2 + 1);
+    _spr->unloadFont();
 }
 
 static const uint8_t* lfFontBySize(uint8_t sz) {
@@ -332,8 +394,8 @@ void BitrateWidget::_drawF() {
     VU_WidgetConfig vc;
     memcpy_P(&vc, &vuConf, sizeof(vc)); // dwukierunkowy zajmuje tyle samo miejsca, wiec pole kodeka stoi zawsze tu
     const int16_t x0 = vc.left + vc.height * 2 + vc.space; // prawa krawedz VU
-    const int16_t w = LF_PANEL_W - x0, h = LF_BR_H;
-    const int16_t y0 = vc.top + vc.width - h;
+    const int16_t w = LF_PANEL_W - x0, h = vc.width; // (MB) cala wysokosc VU: u gory plakietka zrodla, na dole kodek
+    const int16_t y0 = vc.top;
     if (w < 20) return;
     if (_spr && _spr->getBuffer() && (_fx != x0 || _fy != y0)) _clear();
     _ensureSprite(w, h);
@@ -353,6 +415,7 @@ void BitrateWidget::_drawF() {
     }
     if (_bluetooth) fmt = _btCodec;
     _spr->fillSprite(lfColors.panel);
+    _drawSourceF(w, h);
     _spr->setTextColor(lfColors.text, lfColors.panel);
     _spr->setTextSize(1);
     _spr->setTextDatum(lgfx::bottom_center);

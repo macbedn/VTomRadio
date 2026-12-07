@@ -15,6 +15,12 @@
 >
 > Przy każdej dacie wersja (link do tagu): od niej są w programie zmiany z tej i wcześniejszych sekcji.
 >
+> **2026-12-07 · [0.3.6_MB2](https://github.com/macbedn/VTomRadio/releases/tag/v0.3.6_MB2)**
+> - nowy układ ekranu (`#define LAYOUT_F`): lewy pas w kolorze logo stacji z logo 128×128, pionowym VU-metrem i informacją o kodeku
+> - wiersz informacji: pogoda z ikoną, imieniny i data na zmianę
+> - plakietka źródła dźwięku (WEB, SD, BT, DLNA)
+> - panel WWW: automatyczna strefa czasu i czas letni/zimowy (Open-Meteo)
+>
 > **2026-12-05 · [0.3.4_MB4](https://github.com/macbedn/VTomRadio/releases/tag/v0.3.4_MB4)**
 > - radio nie zawiesza się, gdy stacja nie odpowiada (serwer zrywa połączenie albo przekierowuje w kółko):
 >   najwyżej 6 prób połączenia, potem stop z napisem „Station not responding”; enkoder, pilot i WWW działają cały czas

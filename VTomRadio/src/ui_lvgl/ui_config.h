@@ -2,8 +2,8 @@
 
 #include "../core/options.h"
 
-// (MB) Wysokość pasa rysowania przy dwóch buforach DMA (2 x 480 x 30 x 2 B = 56 KB RAM).
-// Pomiar listy stacji (80 MHz): 16 linii 65 ms, 28 linii 65 ms, 30 linii 45 ms na klatkę. Test: /cpu?lines=N, /cpu?bench=40.
+// (MB) Draw band height with two DMA buffers (2 x 480 x 30 x 2 B = 56 KB RAM).
+// Station list measurement (80 MHz): 16 lines 65 ms, 28 lines 65 ms, 30 lines 45 ms per frame. Test: /cpu?lines=N, /cpu?bench=40.
 #ifndef LVGL_DMA_LINES
 #    define LVGL_DMA_LINES 30
 #endif

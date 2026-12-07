@@ -1,19 +1,19 @@
-# (MB) Poprawka bufora audio dla Arduino core 3.3.7 (ESP32-S3).
-# Przed każdą kompilacją sprawdza, czy liblwip.a i libesp_netif.a w frameworku są
-# w wersji z poprawką (Lib_tools z VaraiTamas/yoRadio, większe bufory TCP).
-# Jeśli są oryginalne: robi ich kopię i wstawia poprawkę z archiwum ZIP.
-# Jeśli są jakieś inne (np. nowszy core): niczego nie rusza, tylko ostrzega.
-# Archiwum z poprawką leży poza repozytorium: ../../lib-fix-core-3.3.7/
+# (MB) Audio buffer fix for Arduino core 3.3.7 (ESP32-S3).
+# Before every build checks whether liblwip.a and libesp_netif.a in the framework are
+# the fixed versions (Lib_tools from VaraiTamas/yoRadio, larger TCP buffers).
+# If they are the originals: backs them up and puts in the fix from the ZIP archive.
+# If they are something else (e.g. a newer core): touches nothing, only warns.
+# The fix archive lives outside the repository: ../../lib-fix-core-3.3.7/
 
 import hashlib
 import os
 import shutil
 import zipfile
 
-Import("env")  # noqa: F821 (dostarcza PlatformIO)
+Import("env")  # noqa: F821 (provided by PlatformIO)
 
 FILES = {
-    # nazwa: (MD5 oryginału z core 3.3.7, MD5 z poprawką)
+    # name: (MD5 of the core 3.3.7 original, MD5 with the fix)
     "liblwip.a": ("c8add421d7a4a08ed7a066d648d39f7a", "16e4a2d94615a86b506f2b7999adb693"),
     "libesp_netif.a": ("493c72ab977fd3fb7d75658205223e7f", "a4c11c7f5c9f3ed6ec9e7a123c2876e0"),
 }

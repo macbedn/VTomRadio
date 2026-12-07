@@ -34,14 +34,14 @@ class ScrollWidget : public TextWidget {
     uint16_t     _startscrolldelay;
     LGFX_Sprite* _spr = nullptr;
     int          _scrollOffset = 0;
-    uint8_t      _stepsDue = 0; // (MB) ile kroków przesunięcia należy się od ostatniej klatki
+    uint8_t      _stepsDue = 0; // (MB) how many scroll steps are due since the last frame
     int          _fullWidth = 0;
     ScrollState  _scrollState = SCROLL_WAIT_START;
-    // (MB) wariant B: cały napis narysowany raz na długim pasku (PSRAM), w klatce kopiujemy tylko okienko
+    // (MB) variant B: the whole text drawn once on a long strip (PSRAM), each frame copies only the window
     LGFX_Sprite* _strip = nullptr;
     bool         _stripDirty = true;
-    uint8_t      _lines = 0; // (MB) >0: napis statyczny na tyle wierszy, bez przewijania
-    uint8_t      _smallsize = 0; // (MB) mniejsza czcionka dla dlugiego napisu (2 wiersze)
+    uint8_t      _lines = 0; // (MB) >0: static text on this many rows, no scrolling
+    uint8_t      _smallsize = 0; // (MB) smaller font for a long text (2 rows)
     uint16_t     _smallH = 0;    // (MB) wysokosc wiersza mniejszej czcionki
     void         _drawStatic();
     void         _drawLines(uint8_t lines, uint16_t lineH, uint16_t y0);

@@ -21,7 +21,7 @@ void (*hideHandler)() = nullptr;
 VlwFont large;
 VlwFont small;
 uint16_t* drawBuffer = nullptr;
-uint16_t* drawBuffer2 = nullptr;  // (MB) drugi bufor do wysyłki DMA
+uint16_t* drawBuffer2 = nullptr;  // (MB) second buffer for DMA transfer
 portMUX_TYPE inputMux = portMUX_INITIALIZER_UNLOCKED;
 int16_t pendingEncoder = 0;
 bool pointerWasTouched = false;
@@ -30,9 +30,9 @@ bool pointerIgnoreUntilReleased = false;
 uint32_t pointerLastTouch = 0;
 lv_point_t pointerLastPoint = {};
 
-// (MB) Pomiar rysowania (strona /cpu): liczony od ostatniego odczytu.
+// (MB) Drawing measurement (page /cpu): counted since the last reading.
 volatile uint32_t statFrames = 0, statRenderUs = 0, statRenderMaxUs = 0, statFlushes = 0, statFlushUs = 0, statPx = 0, statWaitUs = 0, statPushUs = 0;
-bool dmaBuffers = false;  // (MB) dwa bufory w RAM wewnętrznym + wysyłka DMA
+bool dmaBuffers = false;  // (MB) two buffers in internal RAM + DMA transfer
 
 void flush(lv_display_t* display, const lv_area_t* area, uint8_t* pixels) {
     statFlushes = statFlushes + 1;
@@ -40,9 +40,9 @@ void flush(lv_display_t* display, const lv_area_t* area, uint8_t* pixels) {
     const int32_t w = lv_area_get_width(area), h = lv_area_get_height(area);
     statPx = statPx + (uint32_t)(w * h);
     if (dmaBuffers) {
-        // (MB) LVGL rysuje od razu w kolejności bajtów wyświetlacza (RGB565_SWAPPED), więc
-        // tylko wysyłka w tle (DMA). LVGL rysuje w tym czasie następny pas do drugiego bufora.
-        // Przed użyciem magistrali czekamy na koniec poprzedniej wysyłki.
+        // (MB) LVGL draws directly in the display byte order (RGB565_SWAPPED), so
+        // only the background transfer (DMA). Meanwhile LVGL draws the next band into the second buffer.
+        // Before using the bus we wait for the previous transfer to finish.
         const uint32_t w0 = micros();
         dsp.waitDMA();
         statWaitUs = statWaitUs + (micros() - w0);
@@ -140,7 +140,7 @@ bool initialize() {
         return false;
     }
 #if LVGL_DMA_LINES > 0
-    // (MB) Dwa bufory w szybkim RAM wewnętrznym (DMA). Brak miejsca: jak u autora (jeden w PSRAM).
+    // (MB) Two buffers in fast internal RAM (DMA). No room: as in the author's version (one in PSRAM).
     const size_t dmaBytes = dsp.width() * LVGL_DMA_LINES * sizeof(uint16_t);
     drawBuffer = static_cast<uint16_t*>(heap_caps_malloc(dmaBytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
     drawBuffer2 = drawBuffer ? static_cast<uint16_t*>(heap_caps_malloc(dmaBytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)) : nullptr;
@@ -173,7 +173,7 @@ bool initialize() {
     lv_display_set_color_format(lvDisplay, LV_COLOR_FORMAT_RGB565);
 #if LVGL_DMA_LINES > 0
     if (dmaBuffers) {
-        lv_display_set_color_format(lvDisplay, LV_COLOR_FORMAT_RGB565_SWAPPED);  // (MB) bez przestawiania bajtów
+        lv_display_set_color_format(lvDisplay, LV_COLOR_FORMAT_RGB565_SWAPPED);  // (MB) no byte swapping
         lv_display_set_buffers(lvDisplay, drawBuffer, drawBuffer2, dsp.width() * LVGL_DMA_LINES * sizeof(uint16_t), LV_DISPLAY_RENDER_MODE_PARTIAL);
     }
     else
@@ -181,7 +181,7 @@ bool initialize() {
     lv_display_set_buffers(lvDisplay, drawBuffer, nullptr, dsp.width() * 24 * sizeof(uint16_t), LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(lvDisplay, flush);
 #ifdef LVGL_UI_PERIOD_MS
-    lv_timer_set_period(lv_display_get_refr_timer(lvDisplay), LVGL_UI_PERIOD_MS);  // (MB) krótszy takt rysowania
+    lv_timer_set_period(lv_display_get_refr_timer(lvDisplay), LVGL_UI_PERIOD_MS);  // (MB) shorter drawing period
 #endif
     screen = lv_screen_active();
     lv_obj_remove_style_all(screen);
@@ -212,7 +212,7 @@ bool initialize() {
     lv_indev_set_type(encoder, LV_INDEV_TYPE_ENCODER);
     lv_indev_set_read_cb(encoder, readEncoder);
 #ifdef LVGL_UI_PERIOD_MS
-    lv_timer_set_period(lv_indev_get_read_timer(encoder), LVGL_UI_PERIOD_MS);  // (MB) krótszy takt odczytu enkodera (menu)
+    lv_timer_set_period(lv_indev_get_read_timer(encoder), LVGL_UI_PERIOD_MS);  // (MB) shorter encoder reading period (menu)
 #endif
     lv_indev_set_group(encoder, group);
     lv_indev_set_type(pointer, LV_INDEV_TYPE_POINTER);
@@ -281,13 +281,13 @@ void loop() {
     if (!active()) return;
     const uint32_t flushesBefore = statFlushes;
     const uint32_t t0 = micros();
-    if (dmaBuffers) dsp.startWrite();  // (MB) jedna transakcja na całą klatkę: DMA w tle
+    if (dmaBuffers) dsp.startWrite();  // (MB) one transaction for the whole frame: DMA in the background
     lv_timer_handler();
     const uint32_t e0 = micros();
-    if (dmaBuffers) dsp.endWrite();    // czeka na koniec ostatniej wysyłki
+    if (dmaBuffers) dsp.endWrite();    // waits for the last transfer to finish
     statFlushUs = statFlushUs + (micros() - e0);
     statWaitUs = statWaitUs + (micros() - e0);
-    if (statFlushes != flushesBefore) {  // (MB) coś zostało narysowane: liczymy klatkę
+    if (statFlushes != flushesBefore) {  // (MB) something was drawn: count a frame
         const uint32_t us = micros() - t0;
         statFrames = statFrames + 1;
         statRenderUs = statRenderUs + us;
@@ -304,7 +304,7 @@ bool setBandLines(int lines) {
     drawBuffer = static_cast<uint16_t*>(heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
     drawBuffer2 = drawBuffer ? static_cast<uint16_t*>(heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)) : nullptr;
     bool ok = drawBuffer && drawBuffer2;
-    if (!ok) {  // wracamy do domyślnej wysokości
+    if (!ok) {  // back to the default height
         if (drawBuffer) heap_caps_free(drawBuffer);
         const size_t def = dsp.width() * LVGL_DMA_LINES * sizeof(uint16_t);
         drawBuffer = static_cast<uint16_t*>(heap_caps_malloc(def, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));

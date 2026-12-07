@@ -4,7 +4,7 @@
 #include "../audioI2S/Audio.h"
 #include "../displays/tools/language.h"
 #include "audiohelpers.h"
-#include "stationlogo.h"  // (MB) logo stacji
+#include "stationlogo.h"  // (MB) station logo
 #ifdef USE_BLUETOOTH
 #include "bluetooth.h"
 #endif
@@ -260,7 +260,7 @@ void my_audio_info(Audio::msg_t m) {
       // Jelenleg nincs külön feldolgozás, de ha kell, itt bővíthető
       // if (config.store.audioinfo) { ... }
 #ifdef STATION_LOGO
-      stationLogo.onIcyUrl(msg);  // (MB) strona domowa stacji: stamtąd też można wziąć logo
+      stationLogo.onIcyUrl(msg);  // (MB) station home page: the logo can also be taken from there
 #endif
     } break;
 
@@ -292,7 +292,7 @@ void my_audio_info(Audio::msg_t m) {
 
 #ifdef STATION_LOGO
     case Audio::evt_icylogo:
-      stationLogo.onIcyLogo(msg);  // (MB) adres logo podany przez samą stację
+      stationLogo.onIcyLogo(msg);  // (MB) logo URL given by the station itself
       break;
 #endif
 

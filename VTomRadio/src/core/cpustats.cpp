@@ -1,6 +1,6 @@
-// (MB) Pomiar obciążenia rdzeni ESP32: strona http://<IP radia>/cpu
-// Włączane przez #define CPU_STATS w myoptions.h.
-// Radio mierzy samo co 2 s w tle, strona pokazuje ostatni wynik.
+// (MB) ESP32 core load measurement: page http://<radio IP>/cpu
+// Enabled by #define CPU_STATS in myoptions.h.
+// The radio measures by itself every 2 s in the background, the page shows the last result.
 #include "options.h"
 #ifdef STATION_LOGO
 #    include "stationlogo.h"
@@ -16,13 +16,13 @@
 #    include <esp_sntp.h>
 #    include "player.h"
 #    include "config.h"
-#    include "../ui_lvgl/ui_runtime.h"  // (MB) czas rysowania listy
+#    include "../ui_lvgl/ui_runtime.h"  // (MB) list drawing time
 
 const char* getFormat(BitrateFormat _format); // (MB) z netserver.cpp
 extern volatile uint32_t g_stallRestarts, g_stallLastUptimeS; // (MB) z timekeeper.cpp
 extern bool g_bufWarnShown; // (MB) stan "!" z display.cpp
-extern volatile int g_benchSteps; // (MB) test płynności listy
-extern volatile uint32_t g_audioUnderruns; // (MB) przerwy dźwięku z Audio.cpp
+extern volatile int g_benchSteps; // (MB) list smoothness test
+extern volatile uint32_t g_audioUnderruns; // (MB) audio dropouts from Audio.cpp
 
 namespace {
     constexpr int MAX_TASKS = 48;
@@ -49,16 +49,16 @@ namespace {
     String            lastReport = "Pomiar jeszcze trwa, odswiez za 2 sekundy.\n";
     SemaphoreHandle_t reportMutex = nullptr;
 
-    // (MB) bufor audio: probki co 50 ms, statystyka za kazde 2 s okno
-    // oraz najnizszy poziom od ostatniego otwarcia strony (zeby nie przegapic spadkow miedzy odczytami)
+    // (MB) audio buffer: samples every 50 ms, statistics for each 2 s window
+    // and the lowest level since the page was last opened (so drops between readings are not missed)
     uint32_t           bufMin = UINT32_MAX, bufMax = 0, bufZero = 0;
     uint64_t           bufSum = 0;
     uint32_t           bufCnt = 0;
     volatile uint32_t  bufMinSinceRead = UINT32_MAX;
-    constexpr uint32_t BUF_DISPLAY_FULL = 300000; // tyle radio przyjmuje za 100% na ekranie i dla "!"
+    constexpr uint32_t BUF_DISPLAY_FULL = 300000; // the radio treats this as 100% on the screen and for "!"
 
-    // (MB) przerwy dźwięku (wyjście I2S bez danych): tylko w czasie grania i przy niepustym buforze wejściowym
-    // (zmiana stacji i łączenie się nie liczą)
+    // (MB) audio dropouts (I2S output without data): only during playback and with a non-empty input buffer
+    // (station changes and connecting do not count)
     uint32_t          udPrev = 0, udTotal = 0, udWin = 0, udLastMs = 0;
     volatile uint32_t udSinceRead = 0;
     void              sampleUnderruns() {
@@ -107,7 +107,7 @@ namespace {
             snprintf(line, sizeof(line), "  min = %.0f %% prawdziwego bufora, %.0f %% wg ekranu; probek pustych: %u\n", bufMin * 100.0f / size,
                      bufMin * 100.0f / BUF_DISPLAY_FULL, (unsigned)bufZero);
             out += line;
-            // linia do automatycznej analizy
+            // line for automatic analysis
             snprintf(line, sizeof(line), "BUF min=%u avg=%u max=%u size=%u zero=%u n=%u\n", (unsigned)bufMin, (unsigned)avg, (unsigned)bufMax,
                      (unsigned)size, (unsigned)bufZero, (unsigned)bufCnt);
             out += line;
@@ -131,10 +131,10 @@ namespace {
         if (!havePrev) {
             out += "Pierwszy pomiar zapamietany, odswiez za 2 sekundy.\n";
         } else {
-            uint32_t dt = total - prevTotal; // mikrosekundy od poprzedniego odswiezenia
+            uint32_t dt = total - prevTotal; // microseconds since the previous refresh
             if (dt == 0) dt = 1;
 
-            // bezczynnosc rdzeni = czas zadan IDLE0 / IDLE1
+            // core idle time = time of the IDLE0 / IDLE1 tasks
             uint32_t idle[2] = {0, 0};
             for (UBaseType_t i = 0; i < n; i++) {
                 bool     f;
@@ -153,7 +153,7 @@ namespace {
             }
             out += "\nZadanie            rdzen  % jednego rdzenia\n";
             out += "-------------------------------------------\n";
-            // od najbardziej zajetych
+            // busiest first
             bool used[MAX_TASKS] = {false};
             for (UBaseType_t k = 0; k < n; k++) {
                 int      best = -1;
@@ -171,7 +171,7 @@ namespace {
                 if (best < 0) break;
                 used[best] = true;
                 float pct = bestD * 100.0f / dt;
-                if (pct < 0.05f) continue; // pomijamy zadania prawie bez pracy
+                if (pct < 0.05f) continue; // skip tasks with almost no work
                 int core = tasks[best].xCoreID;
                 snprintf(line, sizeof(line), "%-18s %5s  %5.1f\n", tasks[best].pcTaskName,
                          (core == 0 || core == 1) ? (core == 0 ? "0" : "1") : "oba", pct);
@@ -184,7 +184,7 @@ namespace {
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                  (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
         out += line;
-        // największy ciągły kawałek: połączenie szyfrowane (TLS) potrzebuje kawałków po ok. 16 KB
+        // largest contiguous block: an encrypted (TLS) connection needs blocks of about 16 KB
         snprintf(line, sizeof(line), "Najwiekszy wolny blok RAM: %u B\n", (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
         out += line;
         snprintf(line, sizeof(line), "Wolna PSRAM: %u B\n", (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
@@ -202,7 +202,7 @@ namespace {
         stationLogo.writeRankingText(out);
 #    endif
 
-        // zapamietaj stan do nastepnego odswiezenia
+        // remember the state for the next refresh
         prevCount = 0;
         for (UBaseType_t i = 0; i < n && prevCount < MAX_TASKS; i++) {
             prev[prevCount].handle = tasks[i].xHandle;
@@ -214,16 +214,16 @@ namespace {
         return out;
     }
 
-    // (MB) Dryf zegara wzgledem NTP. Przy kazdej synchronizacji system przestawia zegar
-    // na czas z serwera. Porownujemy czas NTP z licznikiem esp_timer (ten sam kwarc):
-    // zmiana roznicy miedzy kolejnymi synchronizacjami = ile zegar uciekl (korekta).
-    // Plus = zegar sie spoznial, minus = spieszyl.
+    // (MB) Clock drift against NTP. On each sync the system sets the clock
+    // in time from the server. We compare NTP time with the esp_timer counter (same crystal):
+    // the change of the difference between successive syncs = how far the clock drifted (correction).
+    // Plus = the clock was late, minus = early.
     portMUX_TYPE ntpMux = portMUX_INITIALIZER_UNLOCKED;
     uint32_t     ntpSyncs = 0;
-    int64_t      ntpPrevOffUs = 0;   // czas NTP minus esp_timer przy poprzedniej synchronizacji
-    int64_t      ntpPrevMonoUs = 0;  // esp_timer przy poprzedniej synchronizacji
+    int64_t      ntpPrevOffUs = 0;   // NTP time minus esp_timer at the previous sync
+    int64_t      ntpPrevMonoUs = 0;  // esp_timer at the previous sync
     int64_t      ntpLastCorrUs = 0, ntpLastIntUs = 0;
-    int64_t      ntpMaxCorrUs = 0;   // najwieksza (co do wartosci) korekta
+    int64_t      ntpMaxCorrUs = 0;   // largest (by magnitude) correction
     int64_t      ntpSumCorrUs = 0, ntpSumIntUs = 0;
 
     void onTimeSync(struct timeval* tv) {
@@ -245,7 +245,7 @@ namespace {
         portEXIT_CRITICAL(&ntpMux);
     }
 
-    // rejestracja od razu przy starcie programu (przed configTime i Wi-Fi), zeby nie przegapic pierwszej synchronizacji
+    // registered right at program start (before configTime and Wi-Fi), so the first sync is not missed
     struct NtpHookInit {
         NtpHookInit() { sntp_set_time_sync_notification_cb(onTimeSync); }
     } ntpHookInit;
@@ -292,7 +292,7 @@ namespace {
         }
     }
 
-    // (MB) Czas pracy od startu i przyczyna ostatniego restartu.
+    // (MB) Uptime and the reason of the last restart.
     const char* resetReasonText(esp_reset_reason_t r) {
         switch (r) {
             case ESP_RST_POWERON: return "wlaczenie zasilania";
@@ -322,11 +322,11 @@ namespace {
                  (unsigned)(s / 86400), (unsigned)(s / 3600 % 24), (unsigned)(s / 60 % 60), (unsigned)(s % 60),
                  resetReasonText(rr), (int)rr);
         String out(line);
-        // (MB) co teraz gra: numer stacji, nazwa, kodek, bitrate
+        // (MB) what is playing now: station number, name, codec, bitrate
         snprintf(line, sizeof(line), "Stacja: %u %.60s | %s %d kbit/s | %s\n\n", (unsigned)config.lastStation(), config.station.name,
                  getFormat(config.configFmt), config.station.bitrate, player.isRunning() ? "gra" : "STOP");
         out += line;
-        // (MB) zadziałania "Stream stall watchdog" (pusty bufor 12 s -> stacja od nowa)
+        // (MB) "Stream stall watchdog" triggers (empty buffer for 12 s -> station restarted)
         if (g_stallRestarts) {
             uint32_t ls = g_stallLastUptimeS;
             snprintf(line, sizeof(line), "Stall watchdog: wlaczal stacje od nowa %u razy, ostatnio przy czasie pracy %u d %02u:%02u:%02u\n\n",
@@ -334,13 +334,13 @@ namespace {
         } else {
             snprintf(line, sizeof(line), "Stall watchdog: ani razu od startu (%s)\n\n", config.store.stallWatchdog ? "wlaczony" : "WYLACZONY");
         }
-        out.remove(out.length() - 1);  // jedna pusta linia na końcu bloku
+        out.remove(out.length() - 1);  // one empty line at the end of the block
         return out + line;
     }
 
     void handleCpu(AsyncWebServerRequest* request) {
 #    if LVGL_UI_AVAILABLE
-        // (MB) /cpu?lines=N: wysokość pasa rysowania LVGL; /cpu?bench=N: samodzielny test listy (N kroków)
+        // (MB) /cpu?lines=N: LVGL draw band height; /cpu?bench=N: standalone list test (N steps)
         if (request->hasParam("lines")) {
             int n = request->getParam("lines")->value().toInt();
             bool ok = lvgl_ui::setBandLines(n);
@@ -372,7 +372,7 @@ namespace {
             r += line;
         }
 #    if LVGL_UI_AVAILABLE
-        {  // (MB) czas rysowania listy stacji / menu
+        {  // (MB) station list / menu drawing time
             uint32_t frames, avgUs, maxUs, flushUs, px, waitUs, pushUs;
             bool     dma;
             lvgl_ui::takeRenderStats(frames, avgUs, maxUs, dma, flushUs, px, waitUs, pushUs);

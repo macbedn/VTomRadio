@@ -1,5 +1,5 @@
-// (MB) Sygnalizator niskiego bufora audio: biały kwadrat z czarnym "!".
-// Położenie: BUFWARN_LEFT, BUFWARN_TOP, BUFWARN_SIZE (w pliku conf wyświetlacza).
+// (MB) Low audio buffer indicator: white square with a black "!".
+// Position: BUFWARN_LEFT, BUFWARN_TOP, BUFWARN_SIZE (in the display conf file).
 #pragma once
 
 #include "../../core/options.h"

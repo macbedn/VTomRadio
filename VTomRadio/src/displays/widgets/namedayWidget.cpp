@@ -78,7 +78,7 @@ void NamedayWidget::_getNamedayUpper(char* dest, size_t len) {
     tm t{};
     network_get_timeinfo_snapshot(&t);
 #    ifdef LAYOUT_F
-    const char* nameday = getNameDayAll(t.tm_mon + 1, t.tm_mday); // (MB) wszystkie imiona naraz
+    const char* nameday = getNameDayAll(t.tm_mon + 1, t.tm_mday); // (MB) all names at once
 #    else
     const char* nameday = getNameDay(t.tm_mon + 1, t.tm_mday);
 #    endif
@@ -105,14 +105,14 @@ void NamedayWidget::_printNameday(bool force) {
     _spr->fillSprite(config.theme.background);
 
 #    ifdef LAYOUT_F
-    // (MB) uklad F: jeden wiersz "Imieniny: A, B" rowno do prawej krawedzi (jak zegar).
-    // Czcionka textsize2; gdy sie nie miesci, o stopien mniejsza (textsize1).
+    // (MB) layout F: one row "Namedays: A, B" aligned to the right edge (like the clock).
+    // Font textsize2; when it does not fit, one size smaller (textsize1).
     {
         char names[48];
         size_t o = 0;
         for (const char* p = _namedayBuf; *p && o < sizeof(names) - 3; p++) {
             names[o++] = *p;
-            if (*p == ',') names[o++] = ' '; // spacja po przecinku
+            if (*p == ',') names[o++] = ' '; // space after a comma
         }
         names[o] = 0;
         _applyFont(_namedayConf.textsize2);
@@ -173,7 +173,7 @@ void NamedayWidget::clearNameday() {
 }
 
 void NamedayWidget::draw(bool force) {
-    if (!_active || _locked) return; // (MB) zablokowany = wiersz zajety przez pogode
+    if (!_active || _locked) return; // (MB) locked = the row is used by the weather
     if (!config.store.nameday) return;
 
     if (force) {

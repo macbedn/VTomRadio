@@ -1,4 +1,4 @@
-// (MB) Logo bieżącej stacji (64x64) na ekranie odtwarzania. Dane: core/stationlogo.*
+// (MB) Current station logo on the player screen. Data: core/stationlogo.*
 #pragma once
 
 #include "../../core/options.h"
@@ -11,8 +11,8 @@ class StationLogoWidget : public Widget {
     explicit StationLogoWidget(const ImageWidgetConfig& cfg);
     ~StationLogoWidget();
     void loop() override;
-    // Imieniny zmieniają kształt pola kodeka (na podłużne), wtedy logo się chowa.
-    // beforeBitrate = true: wywołanie PRZED przerysowaniem kodeka, false: PO nim.
+    // Namedays change the shape of the codec field (to a wide one), then the logo hides.
+    // beforeBitrate = true: called BEFORE the codec is redrawn, false: AFTER it.
     void syncNameday(bool beforeBitrate);
 
   protected:

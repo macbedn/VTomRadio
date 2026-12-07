@@ -22,7 +22,7 @@ extern int      lastNamedayMonth;         // a rotáció visszaállításának u
 
 // Függvény, amely visszaadja az év egy adott napjának aktuális nevét, 4 másodpercenként váltakozva
 const char *getNameDay(int month, int day);
-// (MB) Wszystkie imiona dnia naraz ("A,B,C"), bez zamieniania co 4 s
+// (MB) All names of the day at once ("A,B,C"), without switching every 4 s
 const char *getNameDayAll(int month, int day);
 
 #endif // NAMEDAYS_FILE

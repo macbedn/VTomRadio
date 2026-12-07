@@ -143,7 +143,7 @@ void WifiWidget::_draw() {
 
     _spr->fillSprite(config.theme.wifi_bg);
 
-    // (MB) Ikona zawsze rysowana w kodzie jako słupki; pliki PNG nieużywane.
+    // (MB) The icon is always drawn in code as bars; PNG files unused.
     _drawWifi();
     _spr->pushSprite(_config.left, _config.top);
 
@@ -158,22 +158,22 @@ void WifiWidget::_reset() {
     _dirty = true;
 }
 
-// (MB) 4 słupki o rosnącej wysokości: świecące białe, reszta w kolorze wifi_inactive.
+// (MB) 4 bars of growing height: lit ones white, the rest in the wifi_inactive color.
 void WifiWidget::_drawWifi() {
     const uint16_t activeColor = TFT_WHITE;
     const uint16_t inactive = config.theme.wifi_inactive;
 
     const int32_t h = _cfg.height;
     const int32_t barCount = 4;
-    const int32_t gap = 3;                                                     // (MB) odstęp między słupkami
-    const int32_t barW = max<int32_t>(2, (_cfg.width - (barCount - 1) * gap) / barCount); // 5 px przy polu 30 px
+    const int32_t gap = 3;                                                     // (MB) gap between the bars
+    const int32_t barW = max<int32_t>(2, (_cfg.width - (barCount - 1) * gap) / barCount); // 5 px for a 30 px field
     const int32_t maxH = (h * 3) / 4;
     const int32_t minH = max<int32_t>(2, maxH / 3);
     const int32_t step = (maxH - minH) / (barCount - 1);
 
     const int32_t totalW = barCount * barW + (barCount - 1) * gap;
-    const int32_t x0 = _cfg.width - totalW; // wyrównanie do prawej krawędzi pola
-    const int32_t bottom = (h - maxH) / 2 + maxH; // pierwszy wiersz pod słupkami
+    const int32_t x0 = _cfg.width - totalW; // aligned to the right edge of the field
+    const int32_t bottom = (h - maxH) / 2 + maxH; // first row below the bars
 
     for (int32_t i = 0; i < barCount; i++) {
         const int32_t barH = (i == barCount - 1) ? maxH : minH + i * step;
@@ -183,7 +183,7 @@ void WifiWidget::_drawWifi() {
     }
 }
 
-// Oryginalne rysowanie łuków autora (nieużywane)
+// The author's original arc drawing (unused)
 void WifiWidget::_drawWifiTo(LGFX_Sprite& sprite, int scale) {
     uint16_t activeColor = _getActiveColor();
     uint16_t inactive = config.theme.wifi_inactive;

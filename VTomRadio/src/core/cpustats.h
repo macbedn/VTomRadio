@@ -1,4 +1,4 @@
-// (MB) Pomiar obciążenia rdzeni: strona /cpu (włączane przez CPU_STATS w myoptions.h)
+// (MB) Core load measurement: page /cpu (enabled by CPU_STATS in myoptions.h)
 #pragma once
 #include "options.h"
 #ifdef CPU_STATS

@@ -1,5 +1,5 @@
 #include "fs_api_http.h"
-#include "stationlogo.h" // (MB) zapis logo z panelu przed restartem
+#include "stationlogo.h" // (MB) save panel logos before a restart
 
 #include <FS.h>
 #if __has_include(<LittleFS.h>)

@@ -18,8 +18,8 @@ struct ScrollConfig {
     uint16_t     startscrolldelay;
     uint8_t      scrolldelta;
     uint16_t     scrolltime;
-    uint8_t      lines; // (MB) 0 = przewijanie jak dawniej; 1-2 = bez przewijania, ucinanie "...", zawijanie na tyle wierszy
-    uint8_t      smallsize; // (MB) >0 (przy lines=1): napis za dlugi na 1 wiersz idzie w 2 wierszach ta mniejsza czcionka
+    uint8_t      lines; // (MB) 0 = scrolling as before; 1-2 = no scrolling, cut with "...", wrapped to this many rows
+    uint8_t      smallsize; // (MB) >0 (with lines=1): text too long for 1 row goes into 2 rows in this smaller font
 };
 
 struct FillConfig {

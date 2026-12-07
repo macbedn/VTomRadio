@@ -42,7 +42,7 @@ void ScrollWidget::init(const char* separator, ScrollConfig conf, uint16_t fgcol
 
     // 3. CSAK MOST hozzuk létre a Sprite-ot a pontos mérettel
     uint16_t sprH = _lines > 1 ? _textheight * _lines : _textheight; // (MB) wiele wierszy: wyzszy sprite
-    if (_smallsize) { // (MB) miejsce na 2 wiersze mniejszej czcionki
+    if (_smallsize) { // (MB) room for 2 rows of the smaller font
         const uint8_t big = _config.textsize;
         _config.textsize = _smallsize;
         _setTextParams();
@@ -66,7 +66,7 @@ void ScrollWidget::_setTextParams() {
     _applyFont(_spr);
 }
 
-// (MB) Ta sama czcionka i kolory dla dowolnego sprite'a (ekranowego albo długiego paska)
+// (MB) The same font and colors for any sprite (screen or long strip)
 void ScrollWidget::_applyFont(LGFX_Sprite* _spr) {
     _spr->setTextColor(_fgcolor, _bgcolor);
     _spr->setTextWrap(false);
@@ -120,7 +120,7 @@ void ScrollWidget::setFontBySize(uint8_t size) {
     int sepW = _spr->textWidth(_sep);
     _fullWidth = _textwidth + sepW;
     _doscroll = !_lines && (_textwidth > _width);
-    _freeStrip(); // (MB) nowa czcionka = pasek do narysowania od nowa
+    _freeStrip(); // (MB) new font = strip has to be redrawn
     _scrollOffset = 0;
     _scrollState = SCROLL_WAIT_START;
     _scrolldelay = millis();
@@ -136,7 +136,7 @@ void ScrollWidget::setText(const char* txt) {
     int sepW = _spr->textWidth(_sep);
     _fullWidth = _textwidth + sepW;
     _doscroll = !_lines && (_textwidth > _width);
-    // (MB) nowy tekst: pasek narysuje się przy pierwszym kroku przewijania; krótki tekst nie potrzebuje paska
+    // (MB) new text: the strip is drawn on the first scroll step; a short text needs no strip
     if (_doscroll) _stripDirty = true;
     else _freeStrip();
     _scrollOffset = 0;
@@ -160,7 +160,7 @@ void ScrollWidget::loop() {
 
     uint32_t now = millis();
 
-    // (MB) Postój na początku tekstu
+    // (MB) Pause at the start of the text
     if (_scrollState == SCROLL_WAIT_START) {
         if (now - _scrolldelay >= _startscrolldelay) {
             _scrollState = SCROLL_RUN;
@@ -169,10 +169,10 @@ void ScrollWidget::loop() {
         return;
     }
 
-    // (MB) Przesuwanie liczone z upływu czasu: równa prędkość nawet przy spóźnionej klatce
+    // (MB) Movement computed from elapsed time: even speed even with a late frame
     uint32_t elapsed = now - _scrolldelay;
     if (_scrolltime == 0) {
-        // (MB) zabezpieczenie: czas 0 ms = jeden krok w każdej klatce (jak w starym kodzie), bez dzielenia przez zero
+        // (MB) safeguard: 0 ms = one step every frame (as in the old code), no division by zero
         _scrolldelay = now;
         _stepsDue = 1;
         _draw();
@@ -181,7 +181,7 @@ void ScrollWidget::loop() {
     if (elapsed < _scrolltime) return;
     uint32_t steps = elapsed / _scrolltime;
     if (steps > 4) {
-        // po dłuższej przerwie (np. zajęty procesor) nie przeskakuj daleko
+        // after a longer pause (e.g. busy CPU) do not jump far
         steps = 4;
         _scrolldelay = now;
     } else {
@@ -195,7 +195,7 @@ void ScrollWidget::setColors(uint16_t fg, uint16_t bg) {
     _fgcolor = fg;
     _bgcolor = bg;
     _setTextParams();
-    _stripDirty = true; // (MB) nowe kolory = pasek do narysowania od nowa
+    _stripDirty = true; // (MB) new colors = strip has to be redrawn
     _draw();
 }
 
@@ -212,7 +212,7 @@ void ScrollWidget::_clear() {
 
 void ScrollWidget::_draw() {
     if (!_active || _locked || !_spr || _spr->width() <= 0) return;
-    if (_lines) { // (MB) napis statyczny: bez przewijania
+    if (_lines) { // (MB) static text: no scrolling
         _drawStatic();
         return;
     }
@@ -254,7 +254,7 @@ void ScrollWidget::_draw() {
     // --- 3. ESET: AKTÍV GÖRGETÉS (SCROLL_RUN) ---
     if (_scrollState == SCROLL_RUN) {
         // Offset növelése
-        _scrollOffset += _scrolldelta * _stepsDue; // (MB) 0 = tylko odśwież (np. zmiana kolorów)
+        _scrollOffset += _scrolldelta * _stepsDue; // (MB) 0 = refresh only (e.g. color change)
         _stepsDue = 0;
 
         // Ha végére értünk a teljes hossznak (szöveg + separator)
@@ -271,22 +271,22 @@ void ScrollWidget::_draw() {
             return;
         }
 
-        // (MB) Wariant B: gotowy pasek z całym napisem wysyłamy prosto na ekran, przycięty do okna
-        // napisu (bez kopiowania okienka do drugiego bufora). Ekran dostaje tylko widoczną część.
+        // (MB) Variant B: the ready strip with the whole text is pushed straight to the screen, clipped to the text
+        // window (no copying of the window to a second buffer). The screen only gets the visible part.
         if (_prepareStrip()) {
-            const int first = min(_width, (uint16_t)(_fullWidth - _scrollOffset)); // piksele do końca paska
+            const int first = min(_width, (uint16_t)(_fullWidth - _scrollOffset)); // pixels to the end of the strip
             int32_t cx, cy, cw, ch;
             dsp.getClipRect(&cx, &cy, &cw, &ch);
             dsp.startWrite();
             dsp.setClipRect(_config.left, _config.top, _width, _spr->height());
             _strip->pushSprite(_config.left - _scrollOffset, _config.top);
-            if (first < _width) _strip->pushSprite(_config.left + first, _config.top); // początek napisu wjeżdża z prawej
+            if (first < _width) _strip->pushSprite(_config.left + first, _config.top); // the start of the text comes in from the right
             dsp.setClipRect(cx, cy, cw, ch);
             dsp.endWrite();
             return;
         }
 
-        // Rajzolás folyamata (zapas: gdy pasek się nie zmieścił w pamięci, rysujemy jak dawniej)
+        // Drawing process (fallback: when the strip did not fit in memory, draw as before)
         _spr->fillSprite(_bgcolor);
 
         // Első példány kirajzolása (balra csúszik ki)
@@ -303,7 +303,7 @@ void ScrollWidget::_draw() {
         }
 
         _spr->pushSprite(_config.left, _config.top);
-        // (MB) czas następnego kroku liczy teraz loop()
+        // (MB) the time of the next step is now computed by loop()
     }
 }
 void ScrollWidget::setActive(bool act, bool clr) {
@@ -328,8 +328,8 @@ void ScrollWidget::_reset() {
     if (_spr && _spr->width() > 0) _spr->fillSprite(_bgcolor);
 }
 
-// (MB) Ile bajtow poczatku napisu miesci sie w maxw px. words: koniec na spacji (gdy sie da).
-// Tnie tylko na granicy znaku UTF-8.
+// (MB) How many bytes of the start of the text fit in maxw px. words: end on a space (when possible).
+// Cuts only on a UTF-8 character boundary.
 int ScrollWidget::_fitPrefix(const char* s, int maxw, bool words) {
     const int n = strlen(s);
     char      tmp[160];
@@ -345,12 +345,12 @@ int ScrollWidget::_fitPrefix(const char* s, int maxw, bool words) {
     return (words && bestWord > 0) ? bestWord : best;
 }
 
-// (MB) Napis bez przewijania: 1 wiersz albo zawijanie na _lines wierszy, nadmiar uciety "...".
-// Z _smallsize: krotki napis 1 wierszem duza czcionka (na srodku wysokosci), dlugi 2 wierszami mniejsza.
+// (MB) Text without scrolling: 1 row or wrapped to _lines rows, the excess cut with "...".
+// With _smallsize: a short text in 1 row in the large font (vertically centered), a long one in 2 rows in the smaller font.
 void ScrollWidget::_drawStatic() {
     _spr->fillSprite(_bgcolor);
     if (_smallsize) {
-        // kolejno coraz mniejsza czcionka w 1 wierszu (zawsze na srodku wysokosci); 2 wiersze dopiero, gdy nie miesci sie najmniejsza
+        // successively smaller fonts in 1 row (always vertically centered); 2 rows only when even the smallest does not fit
         const uint8_t big = _config.textsize;
         const uint8_t sizes[] = {big, 24, 22, _smallsize};
         bool          done = false;
@@ -413,7 +413,7 @@ void ScrollWidget::_drawLines(uint8_t lines, uint16_t lineH, uint16_t y0) {
     }
 }
 
-// (MB) Wariant B: przygotuj długi pasek z całym napisem i separatorem (rysowany raz na zmianę tekstu)
+// (MB) Variant B: prepare a long strip with the whole text and separator (drawn once per text change)
 bool ScrollWidget::_prepareStrip() {
     if (!_spr || _fullWidth <= _width || _textheight == 0) return false;
     if (_spr->getColorDepth() != 16) return false;
@@ -422,7 +422,7 @@ bool ScrollWidget::_prepareStrip() {
     if (!_strip) {
         _strip = new LGFX_Sprite(&dsp);
         _strip->setColorDepth(16);
-        _strip->setPsram(true); // tylko PSRAM: małej RAM nie ruszamy
+        _strip->setPsram(true); // PSRAM only: the small internal RAM is not touched
     }
     if (_strip->width() != _fullWidth || _strip->height() != _spr->height()) {
         _strip->deleteSprite();
@@ -436,7 +436,7 @@ bool ScrollWidget::_prepareStrip() {
     _strip->setCursor(0, 0);
     _strip->print(_text);
     _strip->print(_sep);
-    _strip->unloadFont(); // czcionka zajmuje małą RAM, pasek już jej nie potrzebuje
+    _strip->unloadFont(); // the font takes internal RAM, the strip no longer needs it
     _stripDirty = false;
     return true;
 }

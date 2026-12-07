@@ -1,4 +1,4 @@
-// (MB) Logo bieżącej stacji (64x64, w układzie F 128x128) na ekranie odtwarzania.
+// (MB) Current station logo (64x64, 128x128 in layout F) on the player screen.
 #include "../../core/options.h"
 #if DSP_MODEL != DSP_DUMMY && defined(STATION_LOGO)
 #    include "../display_select.h"
@@ -7,7 +7,7 @@
 #    include "../../core/stationlogo.h"
 #    include "layoutF.h"
 
-// Zaokrąglone rogi jak ramka ikony kodeka (bitrateConf: promień 4 px). Narożne piksele poza łukiem dostają kolor tła.
+// Rounded corners like the codec icon frame (bitrateConf: radius 4 px). Corner pixels outside the arc get the background color.
 #    define SLOGO_RADIUS 4
 static void slRoundCorners(uint16_t* buf, uint16_t bg) {
     const int r = SLOGO_RADIUS;
@@ -15,8 +15,8 @@ static void slRoundCorners(uint16_t* buf, uint16_t bg) {
         for (int x = 0; x < r; x++) {
             const float dx = r - x - 0.5f, dy = r - y - 0.5f;
             if (dx * dx + dy * dy <= (float)(r * r)) continue;
-            buf[y * SLOGO_W + x] = bg;                                       // lewy górny
-            buf[y * SLOGO_W + (SLOGO_W - 1 - x)] = bg;                       // prawy górny
+            buf[y * SLOGO_W + x] = bg;                                       // top left
+            buf[y * SLOGO_W + (SLOGO_W - 1 - x)] = bg;                       // top right
             buf[(SLOGO_H - 1 - y) * SLOGO_W + x] = bg;                       // lewy dolny
             buf[(SLOGO_H - 1 - y) * SLOGO_W + (SLOGO_W - 1 - x)] = bg;       // prawy dolny
         }
@@ -27,7 +27,7 @@ StationLogoWidget::StationLogoWidget(const ImageWidgetConfig& cfg) : _cfg(cfg) {
     _width = _backMove.width = SLOGO_W;
     _buf = (uint16_t*)ps_malloc(SLOGO_BYTES);
 #    ifdef LAYOUT_F
-    _locked = false; // w ukladzie F logo jest zawsze, imieniny ida do wiersza pogody
+    _locked = false; // in layout F the logo is always shown, namedays go to the weather row
     _big = (uint16_t*)ps_malloc(LF_LOGO * LF_LOGO * 2);
 #    else
     _locked = config.store.nameday;
@@ -42,10 +42,10 @@ StationLogoWidget::~StationLogoWidget() {
 }
 
 #    ifdef LAYOUT_F
-// (MB) Logo 128x128 (SLOGO_W = LF_LOGO) skopiowane do drugiego bufora z rogami zaokraglonymi w kolorze pasa
-// (kolor pasa zalezy od logo, wiec oryginal zostaje bez zmian).
-// (MB) Tlo logo (np. przezroczyste rogi okraglego logo, zamienione przy pobieraniu na kolor tla ekranu) dostaje kolor pasa:
-// zalewanie od czterech rogow, tylko pikseli bliskich kolorowi tla i polaczonych z rogiem (czern w srodku logo zostaje).
+// (MB) 128x128 logo (SLOGO_W = LF_LOGO) copied to a second buffer with corners rounded in the strip color
+// (the strip color depends on the logo, so the original stays unchanged).
+// (MB) Logo background (e.g. transparent corners of a round logo, turned into the screen background color when downloaded) gets the strip color:
+// flood fill from the four corners, only pixels close to the background color and connected to a corner (black inside the logo stays).
 static bool lfNearBg(uint16_t c, int br, int bgc, int bb) {
     const int r = ((c >> 11) & 31) * 255 / 31, g = ((c >> 5) & 63) * 255 / 63, b = (c & 31) * 255 / 31;
     return abs(r - br) + abs(g - bgc) + abs(b - bb) <= 40;
@@ -99,14 +99,14 @@ static void lfScaleLogo(const uint16_t* src, uint16_t* dst, uint16_t bg) {
         }
 }
 
-// Caly lewy pas: tlo w kolorze logo + logo. VU i kodek rysuja sie po zmianie lfVersion.
+// The whole left strip: background in the logo color + logo. The VU and codec redraw after lfVersion changes.
 void StationLogoWidget::_drawPanelF() {
     dsp.fillRect(0, 0, LF_PANEL_W, dsp.height(), lfColors.panel);
     if (_has && _big) {
         lfScaleLogo(_buf, _big, lfColors.panel);
         dsp.pushImage(_config.left, _config.top, LF_LOGO, LF_LOGO, reinterpret_cast<const lgfx::rgb565_t*>(_big));
     } else {
-        dsp.fillRoundRect(_config.left, _config.top, LF_LOGO, LF_LOGO, 10, lfColors.track); // brak logo: pusty kafelek
+        dsp.fillRoundRect(_config.left, _config.top, LF_LOGO, LF_LOGO, 10, lfColors.track); // no logo: empty tile
     }
     lfVersion++;
 }
@@ -118,9 +118,9 @@ void StationLogoWidget::syncNameday(bool beforeBitrate) {
 #    endif
     const bool hide = config.store.nameday;
     if (beforeBitrate) {
-        if (hide && !_locked) lock(true); // czyści pole, zanim kodek narysuje się szeroko
+        if (hide && !_locked) lock(true); // clears the field before the codec draws wide
     } else {
-        if (!hide && _locked) lock(false); // kodek już kwadratowy: rysujemy logo
+        if (!hide && _locked) lock(false); // codec is square again: draw the logo
         else if (!hide && _active) _draw();
     }
 }
@@ -131,7 +131,7 @@ void StationLogoWidget::loop() {
     _refresh(false);
     return;
 #    endif
-    // imieniny przełączone poza ekranem odtwarzania: wyrównaj stan (REFRESHNAMEDAY przychodzi tylko w PLAYER)
+    // namedays toggled outside the player screen: sync the state (REFRESHNAMEDAY only comes in PLAYER)
     const bool hide = config.store.nameday;
     if (hide != _locked) lock(hide);
     if (_locked) return;
@@ -157,12 +157,12 @@ void StationLogoWidget::_refresh(bool force) {
                 _url[0] = 0;
             }
         }
-        // logo tylko gdy gra stacja z listy (nie np. adres z presetów)
+        // logo only when a playlist station is playing (not e.g. a URL from presets)
         if (_stKey && strcmp(_url, config.station.url) == 0) key = _stKey;
     }
     bool changed = force || key != _key;
     if (!changed && stationLogo.version() != _ver) {
-        // zmiana w logo: wczytujemy tylko, gdy dotyczy bieżącej stacji (mniej odczytów flash)
+        // logo change: load only when it concerns the current station (fewer flash reads)
         const uint32_t ck = stationLogo.lastChangedKey();
         changed = ck == 0 || ck == _key;
     }
@@ -185,7 +185,7 @@ void StationLogoWidget::_refresh(bool force) {
 void StationLogoWidget::_draw() {
     if (!_active || _locked) return;
     if (_lastCheck == 0) {
-        _refresh(true); // pierwsze rysowanie: najpierw wczytaj logo (_refresh woła _draw)
+        _refresh(true); // first draw: load the logo first (_refresh calls _draw)
         return;
     }
 #    ifdef LAYOUT_F

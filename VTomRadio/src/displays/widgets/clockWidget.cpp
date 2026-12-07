@@ -270,8 +270,8 @@ void ClockWidget::_drawShortDateSSD1322() {
 #endif
 
 #ifdef LAYOUT_F
-// (MB) UKLAD F: godzina bez sekund i bez migajacego dwukropka (rysowanie raz na minute),
-// duza czcionka stylu zegara, wyrownana do prawej; data po lewej, w tym samym wierszu.
+// (MB) LAYOUT F: time without seconds and without a blinking colon (drawn once a minute),
+// large clock-style font, right-aligned.
 const char* ClockWidget::lfDateText() {
     _captureTimeSnapshot();
     _getTime();
@@ -307,7 +307,7 @@ void ClockWidget::_printClockF(bool redraw) {
         else _fSpr->setTextSize(3);
         const uint16_t w = _fSpr->textWidth("88:88") + 4, h = _fSpr->fontHeight();
         if (_fSpr->getBuffer()) {
-            // (MB) inna czcionka = inny rozmiar: zmazac stary zegar i date, inaczej zostaja kawalki starych cyfr
+            // (MB) a different font = a different size: erase the old clock and date, otherwise bits of old digits remain
             dsp.fillRect(dsp.width() - _clockConf.left - _fSpr->width(), _clockConf.top, _fSpr->width(), _fSpr->height(), config.theme.background);
             if (_fDate && _fDate->getBuffer()) {
                 WidgetConfig odc;
@@ -325,7 +325,7 @@ void ClockWidget::_printClockF(bool redraw) {
     const int16_t cx = dsp.width() - _clockConf.left - _fSpr->width();
     _fSpr->pushSprite(cx, _clockConf.top);
 
-    // (MB) data nie obok zegara (za malo miejsca), tylko w wierszu informacji: Display::_lfInfoRow
+    // (MB) the date is not next to the clock (not enough room) but in the info row: Display::_lfInfoRow
 }
 #endif
 

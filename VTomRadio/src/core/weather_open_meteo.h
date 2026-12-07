@@ -16,7 +16,7 @@ struct Reading {
     int   humidity;
     int   windDeg;
     int   code;
-    int   isDay; // (MB) 1 = dzien, 0 = noc (ikona slonca albo ksiezyca)
+    int   isDay; // (MB) 1 = day, 0 = night (sun or moon icon)
 };
 
 // The "current" query fields that parse() reads.

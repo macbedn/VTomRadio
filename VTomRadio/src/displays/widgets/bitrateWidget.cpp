@@ -70,7 +70,7 @@ bool BitrateWidget::_applyFont() {
         _spr->loadFont(font_vlw_22);
         _spr->setTextSize(1);
         _usingVlw = true;
-    } else if (_box.textsize == 22 && font_vlw_22) {  // (MB) dodatkowy font opcjonalnie do większego widgetu bitrate
+    } else if (_box.textsize == 22 && font_vlw_22) {  // (MB) extra optional font for the larger bitrate widget
         _spr->unloadFont();
         _spr->loadFont(font_vlw_22);
         _spr->setTextSize(1);
@@ -306,7 +306,7 @@ void BitrateWidget::_draw() {
 }
 
 #    ifdef LAYOUT_F
-// (MB) UKLAD F: kodek i kb/s zwyklym napisem w lewym pasie (bez ramki), kolory z logo.
+// (MB) LAYOUT F: codec and kb/s as plain text in the left strip (no frame), colors from the logo.
 static uint8_t lfSource() {
     if (config.getMode() == PM_SDCARD) return 1;
     if (config.getMode() == PM_BLUETOOTH) return 2;
@@ -319,7 +319,7 @@ void BitrateWidget::loop() {
 }
 
 // (MB) Plakietka zrodla (WEB / SD / BT / DLNA) w gornej czesci pola: ramka w kolorze zgaszonych segmentow VU,
-// mala ikona i napis. Wysokosc h: od gory VU do bloku kodeka.
+// small icon and text. Height h: from the top of the VU to the codec block.
 void BitrateWidget::_drawSourceF(int16_t w, int16_t h) {
     _fSrc = lfSource();
     const int16_t bw = w - 2 * 10, bh = 32, bx = 10, by = 0;
@@ -327,7 +327,7 @@ void BitrateWidget::_drawSourceF(int16_t w, int16_t h) {
     _spr->fillRoundRect(bx, by, bw, bh, 6, bg);
     static const char* const names[] = {"WEB", "SD", "BT", "DLNA"};
     const char* name = names[_fSrc & 3];
-    // ikona 22x22 po lewej, napis po prawej, calosc na srodku ramki
+    // 22x22 icon on the left, text on the right, all centered in the frame
     if (font_vlw_18) _spr->loadFont(font_vlw_18);
     const int16_t tw = _spr->textWidth(name), iw = 22, gap = 6;
     const int16_t ix = bx + (bw - iw - gap - tw) / 2, iy = by + (bh - 22) / 2, cx = ix + 11, cy = iy + 11;
@@ -387,14 +387,14 @@ static const uint8_t* lfFontBySize(uint8_t sz) {
     }
 }
 
-// (MB) Kodek (duzy) nad kb/s (troche wiekszy niz dawniej), blok na srodku miedzy prawa krawedzia VU
-// a prawym brzegiem pasa: odstep od VU = odstep od brzegu. Kodek dobrany tak, by nie byl szerszy niz kb/s.
+// (MB) Codec (large) above kb/s (a bit larger than before), block centered between the right edge of the VU
+// and the right edge of the strip: gap to the VU = gap to the edge. The codec is sized so it is not wider than kb/s.
 void BitrateWidget::_drawF() {
     _fVer = lfVersion;
     VU_WidgetConfig vc;
-    memcpy_P(&vc, &vuConf, sizeof(vc)); // dwukierunkowy zajmuje tyle samo miejsca, wiec pole kodeka stoi zawsze tu
+    memcpy_P(&vc, &vuConf, sizeof(vc)); // bidirectional takes the same space, so the codec field is always here
     const int16_t x0 = vc.left + vc.height * 2 + vc.space; // prawa krawedz VU
-    const int16_t w = LF_PANEL_W - x0, h = vc.width; // (MB) cala wysokosc VU: u gory plakietka zrodla, na dole kodek
+    const int16_t w = LF_PANEL_W - x0, h = vc.width; // (MB) full VU height: source badge at the top, codec at the bottom
     const int16_t y0 = vc.top;
     if (w < 20) return;
     if (_spr && _spr->getBuffer() && (_fx != x0 || _fy != y0)) _clear();
@@ -419,7 +419,7 @@ void BitrateWidget::_drawF() {
     _spr->setTextColor(lfColors.text, lfColors.panel);
     _spr->setTextSize(1);
     _spr->setTextDatum(lgfx::bottom_center);
-    const int16_t avail = w - 2 * 10; // co najmniej 10 px od VU i od brzegu
+    const int16_t avail = w - 2 * 10; // at least 10 px from the VU and from the edge
     int16_t       bw = 0, bh = 0;
     if (_bitrate && !_bluetooth) {
         snprintf(_buf, sizeof(_buf), "%u kb/s", (unsigned)_bitrate);

@@ -1,11 +1,11 @@
-// (MB) Strona panelu WWW: /logos.html – logo stacji. Wbudowana w program (bez wgrywania systemu plików).
-// U góry stacja, która gra (albo wybrana z rankingu): podgląd i przyciski. Niżej 20 najczęściej słuchanych stacji.
-// Wygląd jak inne podstrony panelu: style.css + theme.css z radia, logo radia u góry, przycisk "done" na dole.
+// (MB) Web panel page: /logos.html - station logos. Built into the firmware (no file system upload needed).
+// At the top the playing station (or one picked from the ranking): preview and buttons. Below the 20 most listened stations.
+// Looks like the other panel pages: style.css + theme.css from the radio, radio logo at the top, "done" button at the bottom.
 #pragma once
 #include <Arduino.h>
 #include "stationlogo.h"
 #define SL_HTML_STR2(x) #x
-#define SL_HTML_STR(x)  SL_HTML_STR2(x) // rozmiar logo wstawiony do skryptu strony
+#define SL_HTML_STR(x)  SL_HTML_STR2(x) // logo size inserted into the page script
 
 const char stationlogo_html[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <html lang="en">
@@ -101,7 +101,7 @@ function stText(it){
  if(it.st==5)return{t:'error'+(RS[it.r]?': '+RS[it.r]:'')+', will retry later',c:'bad'};
  return{t:'not searched yet (the radio searches after 15 s of listening)',c:''};}
 async function post(params){const r=await fetch('/logos/cmd',{method:'POST',body:new URLSearchParams(params)});return r.ok;}
-// Radio odpytywane rzadko (30 s) i wcale, gdy karta jest ukryta. /logos/info nie czyta pamięci flash.
+// The radio is polled rarely (30 s) and not at all when the tab is hidden. /logos/info does not read flash.
 async function load(){
  clearTimeout(timer);
  if(document.hidden)return;
@@ -139,7 +139,7 @@ $('file').onchange=async()=>{const f=$('file').files[0];const it=shown();if(!f||
  const url=URL.createObjectURL(f);const im=new Image();
  im.onload=async()=>{
   let w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;if(!w||!h){w=h=256;}
-  // pomniejszanie stopniami (lepsza jakość niż jednym skokiem)
+  // scaling down in steps (better quality than one jump)
   let src=im,sw=w,sh=h;
   const S=SLW;
   while(Math.min(sw,sh)>2*S){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw/2));c.height=Math.max(1,Math.round(sh/2));

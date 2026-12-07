@@ -136,7 +136,7 @@ void VuWidget::switchMode(bool bidirectional) {
     if (_bidirectional == newMode) { return; }
 
 #ifdef LAYOUT_F
-    // (MB) uklad F: inna szerokosc slupkow = pas pod logo od nowa (VU i kodek)
+    // (MB) layout F: different bar width = redraw the strip under the logo (VU and codec)
     _bidirectional = newMode;
     _vuConf = _bidirectional ? _vuConfBidirectional : _vuConfNormal;
     _config.left = _vuConf.left;
@@ -579,12 +579,12 @@ void VuWidget::loop() {
 }
 
 #ifdef LAYOUT_F
-// (MB) UKLAD F: dwa pionowe slupki w lewym pasie. vuConf: width = wysokosc slupka, height = szerokosc, space = odstep.
-// Rysuje tylko zmiane (przyrost: kolor VU, spadek: kolor toru), bez sprite'a i bez wysylania calego slupka.
-// dir: 0 = caly slupek od dolu, 1 = od srodka w gore, 2 = od srodka w dol (tryb dwukierunkowy)
+// (MB) LAYOUT F: two vertical bars in the left strip. vuConf: width = bar height, height = bar width, space = gap.
+// Draws only the change (rise: VU color, fall: track color), no sprite and no pushing of the whole bar.
+// dir: 0 = whole bar from the bottom, 1 = from the center up, 2 = from the center down (bidirectional mode)
 void VuWidget::_barF(int16_t x, uint16_t v, uint16_t& shown, uint16_t peak, int16_t& shownPeak, uint8_t dir) {
-    // segmenty jak w diodowym wskazniku: LF_SEG px swiatla + LF_SEGGAP px przerwy
-    // (MB) szczyt: jeden segment w jasnym odcieniu (lfColors.text), rysowany tylko przy wlaczonym "VU peak"
+    // segments as in an LED meter: LF_SEG px of light + LF_SEGGAP px of gap
+    // (MB) peak: one segment in a light shade (lfColors.text), drawn only with "VU peak" enabled
     const int16_t  top = _vuConf.top;
     const uint16_t H = _vuConf.width, W = _vuConf.height;
     const uint16_t step = LF_SEG + LF_SEGGAP;
@@ -596,7 +596,7 @@ void VuWidget::_barF(int16_t x, uint16_t v, uint16_t& shown, uint16_t peak, int1
     if (config.store.vuPeak && peak > 0) {
         pk = (int16_t)(((uint32_t)peak * n + H - 1) / (H ? H : 1)) - 1; // segment, w ktorym lezy szczyt
         if (pk >= (int16_t)n) pk = n - 1;
-        if (pk < (int16_t)lit) pk = lit ? lit - 1 : -1; // szczyt nie nizej niz wierzch slupka
+        if (pk < (int16_t)lit) pk = lit ? lit - 1 : -1; // peak not lower than the top of the bar
     }
     auto seg = [&](int16_t i) {
         if (i < 0 || i >= (int16_t)n) return;
@@ -614,7 +614,7 @@ void VuWidget::_barF(int16_t x, uint16_t v, uint16_t& shown, uint16_t peak, int1
     const uint16_t from = full ? 0 : min(lit, shown), to = full ? n : max(lit, shown);
     for (uint16_t i = from; i < to; i++) seg(i);
     if (!full && shownPeak != pk) {
-        seg(shownPeak); // stary szczyt wraca do zwyklego koloru
+        seg(shownPeak); // the old peak returns to the normal color
         seg(pk);
     }
     shown = lit;
@@ -627,7 +627,7 @@ void VuWidget::_drawF(uint16_t l, uint16_t r, uint16_t pl, uint16_t pr) {
         _fL = _fR = 0xFFFF;
     }
     dsp.startWrite();
-    if (_bidirectional) { // (MB) jeden szeroki slupek: lewy kanal od srodka w gore, prawy od srodka w dol
+    if (_bidirectional) { // (MB) one wide bar: left channel from the center up, right channel from the center down
         _barF(_vuConf.left, l, _fL, pl, _fPL, 1);
         _barF(_vuConf.left, r, _fR, pr, _fPR, 2);
     } else {

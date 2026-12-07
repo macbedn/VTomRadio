@@ -73,7 +73,7 @@ class VuWidget : public Widget {
 #        define LF_SEGGAP 2
     uint32_t _fVer = 0;
     uint16_t _fL = 0xFFFF, _fR = 0xFFFF;
-    int16_t  _fPL = -1, _fPR = -1; // (MB) narysowany segment szczytu (-1 = brak)
+    int16_t  _fPL = -1, _fPR = -1; // (MB) drawn peak segment (-1 = none)
     void     _drawF(uint16_t l, uint16_t r, uint16_t pl, uint16_t pr);
     void     _barF(int16_t x, uint16_t v, uint16_t& shown, uint16_t peak, int16_t& shownPeak, uint8_t dir);
 #    endif

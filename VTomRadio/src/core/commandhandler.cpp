@@ -5,7 +5,7 @@
 #include "display.h"
 #include "netserver.h"
 #include "config.h"
-#include "timekeeper.h" // (MB) auto strefa czasu
+#include "timekeeper.h" // (MB) auto time zone
 #include "stationlogo.h" // (MB)
 #include "clock_tts.h"
 #include "controls.h"
@@ -512,13 +512,13 @@ bool CommandHandler::exec(const char* command, const char* value, uint8_t cid) {
         netserver.requestOnChange(GETTIMEZONE, cid);
         return true;
     }
-    if (strEquals(command, "autotz")) { // (MB) auto strefa czasu z Open-Meteo
+    if (strEquals(command, "autotz")) { // (MB) auto time zone from Open-Meteo
         mbSetAutoTz(atoi(value) != 0);
         netserver.requestOnChange(GETTIMEZONE, cid);
         return true;
     }
     if (strEquals(command, "tzh")) {
-        if (mbAutoTz()) return true; // (MB) auto strefa: reczne przesuniecie ignorowane
+        if (mbAutoTz()) return true; // (MB) auto time zone: manual offset ignored
         config.saveValue(&config.store.tzHour, static_cast<int8_t>(atoi(value)));
         return true;
     }

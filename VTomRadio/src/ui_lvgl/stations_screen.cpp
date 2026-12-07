@@ -30,8 +30,8 @@ int cacheCenter = -1;
 int cacheLength = -1;
 bool cacheNumbered = false;
 int activeRow = -1;
-// (MB) Co jest teraz w każdym wierszu. Zmieniamy tylko wiersze, które się różnią,
-// żeby LVGL nie rysował od nowa całej listy przy każdym kroku enkodera.
+// (MB) What is in each row now. Only rows that differ are changed,
+// so LVGL does not redraw the whole list on every encoder step.
 String rowName[rowCount];
 bool rowSelected[rowCount] = {};
 lv_color_t rowTextColor[rowCount] = {};
@@ -183,13 +183,13 @@ bool initialize() {
         return false;
     }
     lv_obj_remove_style_all(track);
-    lv_obj_set_size(track, 5, trackHeight);  // (MB) 5 px zamiast 3
-    lv_obj_set_pos(track, w - 14, trackTop);  // (MB) środek bez zmian
+    lv_obj_set_size(track, 5, trackHeight);  // (MB) 5 px instead of 3
+    lv_obj_set_pos(track, w - 14, trackTop);  // (MB) center unchanged
     lv_obj_set_style_bg_opa(track, LV_OPA_COVER, 0);
     lv_obj_set_clickable(track, false);
     lv_obj_remove_style_all(marker);
-    lv_obj_set_size(marker, 11, rowHeight / 2);  // (MB) 11 px zamiast 3
-    lv_obj_set_style_radius(marker, 5, 0);       // (MB) zaokrąglone rogi
+    lv_obj_set_size(marker, 11, rowHeight / 2);  // (MB) 11 px instead of 3
+    lv_obj_set_style_radius(marker, 5, 0);       // (MB) rounded corners
     lv_obj_set_style_bg_opa(marker, LV_OPA_COVER, 0);
     lv_obj_set_clickable(marker, false);
     return true;
@@ -199,10 +199,10 @@ bool initialize() {
 bool show(uint16_t selected) {
     if (!initialize()) return false;
     cacheCenter = -1;
-    rowsValid = false;  // (MB) po otwarciu listy (np. nowy motyw) ustawiamy wszystkie wiersze
+    rowsValid = false;  // (MB) after the list opens (e.g. new theme) all rows are set
     frame.refreshTheme();
     lv_obj_set_style_bg_color(track, lvgl_ui::color(config.theme.playlist[2]), 0);
-    lv_obj_set_style_bg_color(marker, lvgl_ui::color(config.theme.playlist[2]), 0);  // (MB) kolor jak szyna (PLAYLIST_3)
+    lv_obj_set_style_bg_color(marker, lvgl_ui::color(config.theme.playlist[2]), 0);  // (MB) color like the rail (PLAYLIST_3)
     lvgl_ui::activate(frame.view(), screenEvent, stopScrolling);
     update(selected);
     lvgl_ui::refresh();
@@ -217,7 +217,7 @@ void update(uint16_t selected) {
     lv_label_set_text(frame.counter(), text);
     lv_obj_align(frame.counter(), LV_ALIGN_TOP_RIGHT, -12, 8);
     int markerIndex = total > 0 ? constrain(int(selected) - 1, 0, total - 1) : 0;
-    lv_obj_set_pos(marker, dsp.width() - 17,  // (MB) środek bez zmian
+    lv_obj_set_pos(marker, dsp.width() - 17,  // (MB) center unchanged
                    trackTop + (total > 1 ? (trackHeight - rowHeight / 2) * markerIndex / (total - 1) : 0));
     bool moving = config.store.playlistMovingCursor;
     int first = firstStation(selected, moving);
@@ -236,7 +236,7 @@ void update(uint16_t selected) {
         bool isSelected = i == selectedPos;
         int colorIndex = rowColorIndex(i, moving) - 1;
         lv_color_t textColor = lvgl_ui::color(isSelected ? config.theme.plcurrent : config.theme.playlist[colorIndex]);
-        // (MB) Wiersz bez zmian: nic nie ustawiamy, więc LVGL go nie rysuje.
+        // (MB) Row unchanged: nothing is set, so LVGL does not redraw it.
         if (rowsValid && rowSelected[i] == isSelected && lv_color_eq(rowTextColor[i], textColor) && rowName[i] == name) continue;
         if (!rowsValid) lv_obj_set_style_bg_color(rows[i], lvgl_ui::color(config.theme.plcurrentfill), 0);
         if (!rowsValid || rowSelected[i] != isSelected)

@@ -3,7 +3,7 @@
 #include "config.h"
 #include "display.h"
 #include "player.h"
-#include "stationlogo.h" // (MB) logo stacji
+#include "stationlogo.h" // (MB) station logo
 #include "network.h"
 #include "netserver.h"
 #include "controls.h"
@@ -1903,7 +1903,7 @@ void Config::indexPlaylist() {
     index.close();
     playlist.close();
 #ifdef STATION_LOGO
-    stationLogo.onPlaylistChanged(); // (MB) nowa lista: logo dopasuje się do nazw, brakujące radio pobierze
+    stationLogo.onPlaylistChanged(); // (MB) new playlist: logos follow the names, the radio downloads the missing ones
 #endif
 }
 

@@ -1,31 +1,31 @@
-/* (MB) Logo stacji – radio samo szuka, pobiera, sprawdza i zapisuje logo (bez komputera).
+/* (MB) Station logo - the radio finds, downloads, checks and saves logos by itself (no computer needed).
 
-   Jak to działa:
-   - Logo jest przypisane do NAZWY stacji z listy (skrót FNV-1a, plik /logos/xxxxxxxx.565).
-     Zmiana kolejności stacji nic nie psuje; zmiana nazwy = nowa stacja.
-   - Zadanie w tle (rdzeń 0, najniższy priorytet):
-       * stacja gra 5 s -> logo z zapamiętanego adresu (urls.txt) pobiera do PSRAM (bez zapisu na flash),
-       * stacja gra stabilnie 15 s -> jeśli brak logo i adresu, szuka go,
-       * polecenia z panelu WWW (/logos.html): szukaj od nowa, wgraj plik, usuń (dla grającej stacji i 20 ulubionych).
-     Radio NIE przegląda całej listy stacji (od 2026-12-04): seria zapisów/odczytów flash szarpała dźwięk.
-     Pracuje tylko przy stacji, której się słucha; zapisy na flash pojedynczo, z przerwami.
-   - Kolejność źródeł: nagłówek icy-logo ze strumienia, radio-browser po adresie strumienia,
-     radio-browser po identycznej nazwie, API laut.fm (stacje laut.fm), strona domowa stacji
-     (z radio-browser albo z nagłówka icy-url): ikona apple-touch-icon, duża ikona, og:image.
-     Logo wgrane ręcznie zawsze wygrywa.
-   - Pobiera tylko przy pełnym buforze audio (min. 3 s dźwięku), jeden plik naraz.
-   - Zasady (inaczej logo się nie pokazuje): PNG (także w pliku ICO) albo zwykły JPG, krótszy bok >= 48 px,
-     proporcje do 2,5:1, plik do 1 MB, obraz widoczny na tle i nie jednolity.
-   - Na stałe (plik na flash) zapisuje logo 20 najczęściej słuchanych stacji (czas słuchania z ostatnich
-     30 dni, stacja liczy się po 2 min grania; listen.bin) i logo wgrane ręcznie.
-     Pozostałe: tylko adres, a obrazek w PSRAM (40 ostatnich), pobierany przy słuchaniu.
-     Gdy radio nie gra od 2 min: usuwa pliki logo stacji spoza 25 najczęściej słuchanych (jeden na minutę, adres zostaje).
-   - Zapis na flash wstrzymuje oba rdzenie na 50-500 ms (pomiar 2026-12-04, katalog /logos ze 100 plikami: 535 ms
-     = ok. 0,5 s ciszy), a dźwięk ma w wyjściu I2S zapas tylko ok. 70 ms. Pełny bufor wejściowy NIE chroni.
-     Dlatego wszystkie zapisy zadania logo (pliki, spisy, czas słuchania) tylko gdy radio nie gra od 2 min,
-     a przy graniu bez przerwy raz w nocy (3:00-3:30). Do tego czasu nowe logo czeka w PSRAM (slFlashOk).
-   - Wynik: 64x64 RGB565 (8 KB) na tle motywu. Brak logo / odrzucone: ponowna próba po 30 dniach
-     (błąd sieci: po 1 dniu).
+   How it works:
+   - The logo belongs to the station NAME from the playlist (FNV-1a hash, file /logos/xxxxxxxx.565).
+     Reordering stations breaks nothing; renaming = a new station.
+   - Background task (core 0, lowest priority):
+       * station plays for 5 s -> the logo from the remembered URL (urls.txt) is downloaded to PSRAM (no flash write),
+       * station plays steadily for 15 s -> if there is no logo and no URL, it searches for one,
+       * commands from the web panel (/logos.html): search again, upload a file, delete (for the playing station and the top 20).
+     The radio does NOT scan the whole playlist (since 2026-12-04): a series of flash writes/reads made the audio stutter.
+     It only works on the station being listened to; flash writes one at a time, with pauses.
+   - Order of sources: icy-logo header from the stream, radio-browser by stream URL,
+     radio-browser by identical name, laut.fm API (laut.fm stations), station home page
+     (from radio-browser or from the icy-url header): apple-touch-icon, large icon, og:image.
+     A manually uploaded logo always wins.
+   - Downloads only with a full audio buffer (at least 3 s of audio), one file at a time.
+   - Rules (otherwise the logo is not shown): PNG (also inside ICO) or baseline JPG, shorter side >= 48 px,
+     aspect ratio up to 2.5:1, file up to 1 MB, image visible on the background and not uniform.
+   - Permanently (file on flash) it keeps the logos of the 20 most listened stations (listening time from the last
+     30 days, a station counts after 2 min of playback; listen.bin) and manually uploaded logos.
+     Others: only the URL, the image in PSRAM (last 40), downloaded while listening.
+     When the radio has not played for 2 min: deletes logo files of stations outside the top 25 (one per minute, URL kept).
+   - A flash write stalls both cores for 50-500 ms (measured 2026-12-04, /logos directory with 100 files: 535 ms
+     = about 0.5 s of silence), while the I2S output has only about 70 ms of reserve. A full input buffer does NOT help.
+     So all writes of the logo task (files, indexes, listening time) only when the radio has not played for 2 min,
+     and with non-stop playback once a night (3:00-3:30). Until then a new logo waits in PSRAM (slFlashOk).
+   - Result: 64x64 RGB565 (8 KB; 128x128 = 32 KB in layout F) on the theme background. No logo / rejected: retry after 30 days
+     (network error: after 1 day).
 */
 #include "stationlogo.h"
 #ifdef STATION_LOGO
@@ -51,52 +51,52 @@ StationLogo stationLogo;
 #    define SL_MIN_SIDE      48
 #    define SL_MAX_ASPECT    2.5f
 #    define SL_MAX_FILE      (1024 * 1024)
-#    define SL_MAX_DIM       2000 // obrazek pobrany wprost (bez wsrv.nl): większy JPG dekoduje się sekundami
-#    define SL_DECODE_MAX    256       // obraz dekodowany najwyżej do 256 px, potem uśredniany do 64
-#    define SL_MAX_PNG_PIX   1500000   // większy PNG dekoduje się w całości zbyt długo (strażnik rdzenia 0)
+#    define SL_MAX_DIM       2000 // image downloaded directly (without wsrv.nl): a larger JPG takes seconds to decode
+#    define SL_DECODE_MAX    256       // image decoded to at most 256 px, then averaged down to the logo size
+#    define SL_MAX_PNG_PIX   1500000   // a larger PNG takes too long to decode in one go (core 0 watchdog)
 #    define SL_RETRY_DAYS    30
 #    define SL_RETRY_ERRDAYS 1
 #    define SL_MIN_FREE_FS   (256 * 1024)
 #    define SL_SETTLE_MS     15000
 #    define SL_BUF_SECONDS   3
-#    define SL_BUF_MAX_PCT   40 // ale najwyżej 40% bufora (FLAC: 3 s to więcej, niż bufor zwykle ma)
+#    define SL_BUF_MAX_PCT   40 // but at most 40% of the buffer (FLAC: 3 s is more than the buffer usually holds)
 #    define SL_MAX_CANDS     10
-#    define SL_MAX_HOMES     3            // najwyżej 3 strony domowe na stację
-#    define SL_HTML_MAX      (192 * 1024) // ze strony domowej czytamy najwyżej początek
-#    define SL_ALGO          5            // wersja sposobu szukania: po zmianie radio szuka od nowa tam, gdzie nie znalazło
-#    define SL_URL_LEN       512 // adresy logo bywają długie (np. Mediaset ~270 znaków)
-#    define SL_UA            "Mozilla/5.0 (compatible; VTomRadio-logo/1.0)" // część stron odrzuca nieznane programy
+#    define SL_MAX_HOMES     3            // at most 3 home pages per station
+#    define SL_HTML_MAX      (192 * 1024) // only the beginning of the home page is read
+#    define SL_ALGO          5            // search method version: after a change the radio searches again where it found nothing
+#    define SL_URL_LEN       512 // logo URLs can be long (e.g. Mediaset ~270 characters)
+#    define SL_UA            "Mozilla/5.0 (compatible; VTomRadio-logo/1.0)" // some sites reject unknown programs
 #    define SL_MAX_RECS      1000
-#    define SL_INDEX_SAVE_MS 30000 // spis zapisywany zbiorczo najwyżej co 30 s
-#    define SL_MIN_INT_RAM   50000 // wolna RAM wewnętrzna potrzebna do jakiejkolwiek pracy
-#    define SL_HOLD_MS       20000 // po ostatnim kawałku wgrywanego pliku/programu
+#    define SL_INDEX_SAVE_MS 30000 // index saved in bulk at most every 30 s
+#    define SL_MIN_INT_RAM   50000 // free internal RAM needed for any work
+#    define SL_HOLD_MS       20000 // after the last chunk of an uploaded file/firmware
 #    define SL_HOMES_PATH    SLOGO_DIR "/homes.txt"
 #    define SL_MAX_HOMESAVE  400
-#    define SLF_FILE         0x01  // Rec.flags: plik logo istnieje
-#    define SLF_PEND         0x02  // Rec.flags: logo wgrane ręcznie czeka w PSRAM na zapis na flash
+#    define SLF_FILE         0x01  // Rec.flags: logo file exists
+#    define SLF_PEND         0x02  // Rec.flags: manually uploaded logo waits in PSRAM to be written to flash
 #    define SL_URLS_PATH     SLOGO_DIR "/urls.txt"
 #    define SL_LISTEN_PATH   SLOGO_DIR "/listen.bin"
 #    define SL_LISTEN_TMP    SLOGO_DIR "/listen.tmp"
 #    define SL_LISTEN_MAGIC1 0x314E534Cu // "LSN1": dawny zapis z wygaszaniem
-#    define SL_LISTEN_MAGIC  0x324E534Cu // "LSN2": 30 liczników dziennych na stację
+#    define SL_LISTEN_MAGIC  0x324E534Cu // "LSN2": 30 daily counters per station
 #    define SL_LISTEN_DAYS   30
 #    define SL_MAX_URLS      400
 #    define SL_MAX_LISTEN    400
-#    define SL_CACHE_N       40     // logo w PSRAM (SLOGO_BYTES każde: 8 KB, w układzie F 32 KB)
-#    define SL_TOP_N         20     // tyle najczęściej słuchanych stacji ma logo na stałe
-#    define SL_KEEP_N        25     // pliki logo stacji spoza tylu najczęściej słuchanych są usuwane (zapas 5 miejsc)
-#    define SL_IDLE_MS       120000 // "radio nie gra": od 2 min (sama zmiana stacji się nie liczy)
-#    define SL_QUICK_MS      5000   // logo z zapamiętanego adresu: po 5 s grania
-#    define SL_LISTEN_MIN_S  120    // stacja liczy się jako słuchana po 2 min grania
-#    define SL_IDLE_STEP_MS  5000   // radio nie gra: zapis logo ulubionej / sprzątanie co 5 s
-#    define SL_NIGHT_HOUR    3      // przy graniu bez przerwy zapisy na flash w nocy, od 3:00 do 3:30
-#    define SLS_GUESS        0x80  // znacznik kandydata: adres zgadnięty (brak pliku to nie błąd)
+#    define SL_CACHE_N       40     // logos in PSRAM (SLOGO_BYTES each: 8 KB, 32 KB in layout F)
+#    define SL_TOP_N         20     // this many most listened stations keep their logo permanently
+#    define SL_KEEP_N        25     // logo files of stations outside this many most listened are deleted (5 spare places)
+#    define SL_IDLE_MS       120000 // "radio not playing": for 2 min (a station change alone does not count)
+#    define SL_QUICK_MS      5000   // logo from the remembered URL: after 5 s of playback
+#    define SL_LISTEN_MIN_S  120    // a station counts as listened after 2 min of playback
+#    define SL_IDLE_STEP_MS  5000   // radio not playing: favourite logo write / cleanup every 5 s
+#    define SL_NIGHT_HOUR    3      // with non-stop playback flash writes at night, from 3:00 to 3:30
+#    define SLS_GUESS        0x80  // candidate marker: guessed URL (a missing file is not an error)
 
 static const char* const RB_HOSTS[] = {"all.api.radio-browser.info", "de1.api.radio-browser.info", "de2.api.radio-browser.info", "fi1.api.radio-browser.info"};
 
-/* ------------------------------------------------------------------ narzędzia */
+/* ------------------------------------------------------------------ tools */
 
-// Wgrywanie programu (blokada odtwarzacza) albo plików (holdOff z netserver): logo czeka.
+// Firmware upload (player lock) or file upload (holdOff from netserver): the logo task waits.
 static volatile uint32_t s_holdUntil = 0;
 static bool              slHeld() {
     if (player.updateLocked()) return true;
@@ -119,7 +119,7 @@ struct SlLock {
     }
 };
 
-// Statystyki zapisów na flash (dla /cpu): ile, najdłuższy, najdłuższy w czasie grania, odłożone, usunięte pliki.
+// Flash write statistics (for /cpu): count, longest, longest during playback, postponed, deleted files.
 static volatile uint32_t s_fwN = 0, s_fwMaxMs = 0, s_fwMaxPlayMs = 0, s_fwPlayN = 0, s_fwClean = 0;
 static void              slFwStat(uint32_t t0) {
     const uint32_t ms = millis() - t0;
@@ -131,7 +131,7 @@ static void              slFwStat(uint32_t t0) {
     }
 }
 
-// Ile bajtów w buforze audio oznacza "spokój": seconds s dźwięku, ale najwyżej SL_BUF_MAX_PCT % bufora.
+// How many bytes in the audio buffer mean "calm": `seconds` s of audio, but at most SL_BUF_MAX_PCT % of the buffer.
 static uint32_t slBufNeed(uint8_t seconds) {
     const uint32_t kbps = config.station.bitrate;
     uint32_t       need = kbps ? kbps * 1000 / 8 * seconds : 48 * 1024;
@@ -141,8 +141,8 @@ static uint32_t slBufNeed(uint8_t seconds) {
     return need;
 }
 
-// Zapis/usunięcie na flash wstrzymuje oba rdzenie (także dźwięk): tylko gdy radio nie gra od 2 min
-// albo w nocnym oknie (radio gra bez przerwy). s_playedAt i s_night ustawia zadanie logo co sekundę.
+// A flash write/delete stalls both cores (audio too): only when the radio has not played for 2 min
+// or in the night window (radio playing non-stop). s_playedAt and s_night are set by the logo task every second.
 static volatile uint32_t s_playedAt = 0;
 static volatile bool     s_night = false;
 static bool              slIdle() { return !player.isRunning() && millis() - s_playedAt >= SL_IDLE_MS; }
@@ -153,12 +153,12 @@ static bool              slFlashOk() {
 
 static uint16_t slToday() {
     time_t t = time(nullptr);
-    if (t < 1700000000) return 0; // czas jeszcze nieznany
+    if (t < 1700000000) return 0; // time not known yet
     return (uint16_t)(t / 86400);
 }
 
-// Minuty słuchania, których jeszcze nie ma na flash, w pamięci RTC: przeżywa wgranie programu, restart i zawieszenie,
-// nie przeżywa odcięcia prądu (wtedy przepada najwyżej 30 min). Zapis do RTC nie rusza flash, więc nie szarpie dźwięku.
+// Listening minutes not yet on flash, kept in RTC memory: survives a firmware upload, restart and hang,
+// not a power cut (then at most 30 min is lost). Writing RTC memory does not touch flash, so the audio does not stutter.
 #    define SL_RTC_MAGIC 0x31435452u // "RTC1"
 #    define SL_RTC_N     32
 struct SlRtc {
@@ -185,7 +185,7 @@ static void slRtcClear() {
     s_rtc.n = 0;
     s_rtc.sum = slRtcSum();
 }
-static bool slRtcAdd(uint32_t key, uint32_t secs) { // false = brak miejsca
+static bool slRtcAdd(uint32_t key, uint32_t secs) { // false = no room
     if (!slRtcValid()) slRtcClear();
     for (uint32_t i = 0; i < s_rtc.n; i++)
         if (s_rtc.e[i].key == key) {
@@ -220,9 +220,9 @@ static void slStripDot(char* s) {
     if (s[0] == '.') memmove(s, s + 1, strlen(s));
 }
 
-// Lista stacji w PSRAM: wczytana z flash raz po każdej zmianie listy (onPlaylistChanged).
-// Wcześniej każde pytanie o stację (przegląd: ok. 20 na sekundę) czytało flash, a to wstrzymuje oba rdzenie.
-// Numeracja jak w config.indexPlaylist(): stacja n = n-ty poprawny wiersz playlist.csv.
+// Station list in PSRAM: read from flash once after each playlist change (onPlaylistChanged).
+// Before, every station query (scan: about 20 per second) read flash, which stalls both cores.
+// Numbering as in config.indexPlaylist(): station n = the n-th valid line of playlist.csv.
 bool StationLogo::_plEnsure() {
     if (_plData && _plLoadedVer == _plVersion) return true;
     free(_plData);
@@ -246,7 +246,7 @@ bool StationLogo::_plEnsure() {
     for (size_t i = 0; i < len; i++)
         if (raw[i] == '\n') lines++;
     _plIdx = (uint32_t*)ps_malloc(lines * sizeof(uint32_t));
-    _plData = (char*)ps_malloc(len + 2 * lines + 1); // nazwa i adres są częściami wiersza: zawsze się zmieszczą
+    _plData = (char*)ps_malloc(len + 2 * lines + 1); // name and URL are parts of the line: they always fit
     if (!_plIdx || !_plData) {
         free(raw);
         free(_plIdx);
@@ -341,11 +341,11 @@ void StationLogo::_loadIndex() {
         return;
     }
     uint16_t cnt = hdr[1] & 0xFFFF;
-    const uint8_t algo = hdr[1] >> 24;   // wersja sposobu szukania, którą robiono ten spis
+    const uint8_t algo = hdr[1] >> 24;   // search method version this index was made with
     for (uint16_t i = 0; i < cnt; i++) {
         Rec r;
         if (f.read((uint8_t*)&r, sizeof(r)) != sizeof(r)) break;
-        // nowe źródła logo: stacje bez logo sprawdzić od razu, nie po 30 dniach
+        // new logo sources: check stations without a logo right away, not after 30 days
         if (algo < SL_ALGO && (r.status == SL_NOTFOUND || r.status == SL_REJECTED || r.status == SL_ERROR)) r.day = 0;
         Rec* d = _get(r.key);
         if (!d) break;
@@ -372,8 +372,8 @@ void StationLogo::_saveIndex() {
     slFwStat(t0);
 }
 
-// Zmiana wpisu. Zapis do flash zbiorczo (co SL_INDEX_SAVE_MS), bo każdy zapis wstrzymuje na chwilę
-// oba rdzenie (także dekodowanie dźwięku). saveNow: zmiany z panelu (rzadkie).
+// Change an entry. Written to flash in bulk (every SL_INDEX_SAVE_MS), because every write briefly stalls
+// both cores (audio decoding too). saveNow: changes from the panel (rare).
 void StationLogo::_set(uint32_t key, uint8_t status, uint8_t source, uint8_t reason, int8_t hasFile, bool saveNow) {
     SlLock l(_mtx);
     Rec* r = _get(key);
@@ -398,7 +398,7 @@ void StationLogo::_flushIndex(bool force) {
         const uint32_t now = millis();
         const bool     due = (_homesDirty && now - _homesAt >= SL_INDEX_SAVE_MS) || (_urlsDirty && now - _urlsAt >= SL_INDEX_SAVE_MS) ||
                          (_dirty && now - _dirtyAt >= SL_INDEX_SAVE_MS);
-        if (!due || !slFlashOk()) return; // radio gra: zapis, gdy przestanie
+        if (!due || !slFlashOk()) return; // radio playing: write once it stops
     }
     if (_homesDirty && (force || millis() - _homesAt >= SL_INDEX_SAVE_MS)) _saveHomes();
     if (_urlsDirty && (force || millis() - _urlsAt >= SL_INDEX_SAVE_MS)) _saveUrls();
@@ -425,7 +425,7 @@ void StationLogo::_loadHomes() {
     }
     f.close();
     if (!buf) return;
-    for (char* line = buf; line && *line && _homeCount < SL_MAX_HOMESAVE;) { // wiersz: "klucz adres"
+    for (char* line = buf; line && *line && _homeCount < SL_MAX_HOMESAVE;) { // line: "key url"
         char* nl = strchr(line, '\n');
         if (nl) *nl = 0;
         char* sp = strchr(line, ' ');
@@ -439,7 +439,7 @@ void StationLogo::_loadHomes() {
     free(buf);
 }
 
-void StationLogo::_saveHomes() { // przez plik tymczasowy: zanik prądu w trakcie nie kasuje listy
+void StationLogo::_saveHomes() { // through a temporary file: a power loss during the write does not wipe the list
     SlLock         l(_mtx);
     const uint32_t t0 = millis();
     File           f = LittleFS.open(SL_HOMES_PATH ".tmp", "w");
@@ -482,8 +482,8 @@ bool StationLogo::_homeFor(uint32_t key, char* out, size_t len) {
     return false;
 }
 
-// Stacja bez logo dostała nowe źródło: przy najbliższej okazji (granie 15 s, przegląd) sprawdzić od nowa.
-// alsoRejected = false: logo z nagłówka stacji, które już raz odrzucono, nie wraca przy każdym włączeniu stacji.
+// A station without a logo got a new source: check again at the next chance (15 s of playback, scan).
+// alsoRejected = false: a logo from the station header that was already rejected does not come back every time the station starts.
 void StationLogo::_retrySoon(uint32_t key, bool alsoRejected) {
     SlLock l(_mtx);
     Rec*   r = _find(key);
@@ -495,7 +495,7 @@ void StationLogo::_bumpVer(uint32_t key) {
     Rec*   r = _find(key);
     if (!r) return;
     r->ver++;
-    if (!_dirty) { // zapisze się razem ze spisem
+    if (!_dirty) { // saved together with the index
         _dirty = true;
         _dirtyAt = millis();
     }
@@ -518,7 +518,7 @@ void StationLogo::_loadUrls() {
     }
     f.close();
     if (!buf) return;
-    for (char* line = buf; line && *line && _urlCount < SL_MAX_URLS;) { // wiersz: "klucz adres"
+    for (char* line = buf; line && *line && _urlCount < SL_MAX_URLS;) { // line: "key url"
         char* nl = strchr(line, '\n');
         if (nl) *nl = 0;
         char* sp = strchr(line, ' ');
@@ -532,7 +532,7 @@ void StationLogo::_loadUrls() {
     free(buf);
 }
 
-void StationLogo::_saveUrls() { // przez plik tymczasowy: zanik prądu w trakcie nie kasuje listy
+void StationLogo::_saveUrls() { // through a temporary file: a power loss during the write does not wipe the list
     SlLock         l(_mtx);
     const uint32_t t0 = millis();
     File           f = LittleFS.open(SL_URLS_PATH ".tmp", "w");
@@ -564,7 +564,7 @@ void StationLogo::_setUrl(uint32_t key, const char* url) {
     }
 }
 
-bool StationLogo::_urlFor(uint32_t key, char* out, size_t len) { // out = nullptr: tylko czy jest
+bool StationLogo::_urlFor(uint32_t key, char* out, size_t len) { // out = nullptr: only check whether it exists
     SlLock l(_mtx);
     for (uint16_t i = 0; i < _urlCount; i++)
         if (_urls[i].key == key) {
@@ -587,13 +587,13 @@ void StationLogo::_dropUrl(uint32_t key) {
         }
 }
 
-/* ------------------------------------------------------------------ czas słuchania (listen.bin) */
+/* ------------------------------------------------------------------ listening time (listen.bin) */
 
-// Czas słuchania z dokładnie ostatnich 30 dni: każda stacja ma 30 liczników (sekundy w danym dniu),
-// secs[d % 30] = dzień d. Dzień sprzed 31 dni wypada w całości.
+// Listening time from exactly the last 30 days: each station has 30 counters (seconds on a given day),
+// secs[d % 30] = day d. A day from 31 days ago drops out entirely.
 void StationLogo::_roll(Listen& e, uint16_t today) {
-    if (!today) return; // czas jeszcze nieznany: liczy się do ostatniego znanego dnia
-    if (!e.day) {       // sekundy zapisane, zanim radio znało datę: do dzisiejszego dnia
+    if (!today) return; // time not known yet: counts towards the last known day
+    if (!e.day) {       // seconds saved before the radio knew the date: counted to today
         const uint32_t v = e.secs[0];
         memset(e.secs, 0, sizeof(e.secs));
         e.secs[today % SL_LISTEN_DAYS] = v;
@@ -614,7 +614,7 @@ uint32_t StationLogo::_sum(const Listen& e, uint16_t today) {
     for (int d = 0; d < SL_LISTEN_DAYS; d++) {
         const int day = (int)e.day - d;
         if (day <= 0) break;
-        if (today && (int)today - day >= SL_LISTEN_DAYS) continue; // starsze niż 30 dni
+        if (today && (int)today - day >= SL_LISTEN_DAYS) continue; // older than 30 days
         s += e.secs[day % SL_LISTEN_DAYS];
     }
     return s;
@@ -632,7 +632,7 @@ void StationLogo::_loadListen() {
         const uint32_t n = hdr[1] > SL_MAX_LISTEN ? SL_MAX_LISTEN : hdr[1];
         if (hdr[0] == SL_LISTEN_MAGIC) {
             _listenCount = f.read((uint8_t*)_listen, n * sizeof(Listen)) / sizeof(Listen);
-        } else if (hdr[0] == SL_LISTEN_MAGIC1) { // dawny zapis (jedna liczba z wygaszaniem): sekundy do dnia zapisu
+        } else if (hdr[0] == SL_LISTEN_MAGIC1) { // old format (one number with decay): seconds counted to the save day
             struct {
                 uint32_t key, secs;
                 uint16_t day, pad;
@@ -658,7 +658,7 @@ void StationLogo::_saveListen() {
     const uint32_t t0 = millis();
     if (!_listen) return;
     const uint16_t today = slToday();
-    uint16_t       n = 0; // na flash tylko stacje słuchane w ostatnich 30 dniach
+    uint16_t       n = 0; // on flash only stations listened to in the last 30 days
     for (uint16_t i = 0; i < _listenCount; i++)
         if (_sum(_listen[i], today)) _listen[n++] = _listen[i];
     _listenCount = n;
@@ -671,7 +671,7 @@ void StationLogo::_saveListen() {
     LittleFS.remove(SL_LISTEN_PATH);
     LittleFS.rename(SL_LISTEN_TMP, SL_LISTEN_PATH);
     slFwStat(t0);
-    slRtcClear(); // wszystko jest już na flash
+    slRtcClear(); // everything is already on flash
 }
 
 void StationLogo::_addListen(uint32_t key, uint32_t secs, bool rtc) {
@@ -682,7 +682,7 @@ void StationLogo::_addListen(uint32_t key, uint32_t secs, bool rtc) {
         if (_listen[i].key == key) e = &_listen[i];
     const uint16_t today = slToday();
     if (!e) {
-        if (_listenCount >= SL_MAX_LISTEN) { // pełno: miejsce po stacji słuchanej najmniej
+        if (_listenCount >= SL_MAX_LISTEN) { // full: replace the least listened station
             uint16_t mi = 0;
             for (uint16_t i = 1; i < _listenCount; i++)
                 if (_sum(_listen[i], today) < _sum(_listen[mi], today)) mi = i;
@@ -697,7 +697,7 @@ void StationLogo::_addListen(uint32_t key, uint32_t secs, bool rtc) {
     _roll(*e, today);
     e->secs[e->day % SL_LISTEN_DAYS] += secs;
     _listenDirty = true;
-    if (rtc && !slRtcAdd(key, secs)) _listenUrgent = true; // RTC pełne: zapis na flash przy najbliższej okazji
+    if (rtc && !slRtcAdd(key, secs)) _listenUrgent = true; // RTC memory full: write to flash at the next chance
 }
 
 uint32_t StationLogo::_listenSecs(uint32_t key) {
@@ -708,7 +708,7 @@ uint32_t StationLogo::_listenSecs(uint32_t key) {
     return 0;
 }
 
-// Najczęściej słuchane stacje z bieżącej listy (stacja, której nie ma na liście, nie zajmuje miejsca).
+// Most listened stations from the current playlist (a station not on the playlist takes no place).
 int StationLogo::_topKeys(uint32_t* out, int maxN) {
     SlLock   l(_mtx);
     uint32_t sc[SL_KEEP_N];
@@ -776,7 +776,7 @@ void StationLogo::_cachePut(uint32_t key, const uint16_t* img, bool pin) {
         if (_cache[i].key == key) c = &_cache[i];
     for (int i = 0; i < SL_CACHE_N && !c; i++)
         if (_cache[i].key == 0) c = &_cache[i];
-    if (!c) { // pełno: wypada najdawniej używane (ale nie ręczne czekające na zapis)
+    if (!c) { // full: drop the least recently used (but not manual ones waiting to be written)
         for (int i = 0; i < SL_CACHE_N; i++)
             if (!_cache[i].pin && (!c || millis() - _cache[i].used > millis() - c->used)) c = &_cache[i];
         if (!c) return;
@@ -804,7 +804,7 @@ void StationLogo::_cacheDrop(uint32_t key) {
 
 /* ------------------------------------------------------------------ HTTP */
 
-// Bufor w PSRAM, do którego HTTPClient::writeToStream zapisuje odpowiedź (obsługuje też "chunked").
+// PSRAM buffer that HTTPClient::writeToStream writes the response to (also handles "chunked").
 class SlBufStream : public Stream {
   public:
     explicit SlBufStream(size_t maxLen) : _limit(maxLen) {}
@@ -813,7 +813,7 @@ class SlBufStream : public Stream {
     }
     size_t write(uint8_t c) override { return write(&c, 1); }
     size_t write(const uint8_t* d, size_t n) override {
-        if (slHeld()) { // wgrywanie: przerwać pobieranie od razu (RAM i Wi-Fi są potrzebne wgrywaniu)
+        if (slHeld()) { // upload in progress: stop downloading right away (the upload needs RAM and Wi-Fi)
             _aborted = true;
             return 0;
         }
@@ -867,8 +867,8 @@ static String slResolve(const String& base, const String& loc) {
     return (ls >= hs ? base.substring(0, ls + 1) : root + "/") + loc;
 }
 
-// Wynik: kod HTTP 200 albo ujemny błąd. -1000 = za duże, -1001 = inny typ treści (strumień, strona zamiast obrazka),
-// SL_ERR_HELD = przerwane przez wgrywanie. html: wystarczy początek odpowiedzi (strona domowa), finalUrl: adres po przekierowaniach.
+// Result: HTTP code 200 or a negative error. -1000 = too large, -1001 = other content type (stream, page instead of an image),
+// SL_ERR_HELD = interrupted by an upload. html: the beginning of the response is enough (home page), finalUrl: URL after redirects.
 #    define SL_ERR_HELD -6
 static int slHttpGet(const String& url0, SlBufStream& out, bool html = false, String* finalUrl = nullptr) {
     String url = url0;
@@ -907,17 +907,17 @@ static int slHttpGet(const String& url0, SlBufStream& out, bool html = false, St
         if (html) {
             String ct = http.header("Content-Type");
             ct.toLowerCase();
-            if (ct.indexOf("html") < 0) { // np. adres strumienia podany jako strona domowa
+            if (ct.indexOf("html") < 0) { // e.g. a stream URL given as the home page
                 http.end();
                 return -1001;
             }
-            int w = http.writeToStream(&out); // przerwie się po SL_HTML_MAX, początek strony wystarcza
+            int w = http.writeToStream(&out); // stops after SL_HTML_MAX, the beginning of the page is enough
             http.end();
             if (out.aborted()) return SL_ERR_HELD;
             if (out.length() == 0) return w < 0 ? w : -3;
             return 200;
         }
-        {   // strumień radia albo strona zamiast obrazka: nie pobieramy (strumień ciągnąłby się do limitu 1 MB)
+        {   // radio stream or a page instead of an image: do not download (a stream would run up to the 1 MB limit)
             String ct = http.header("Content-Type");
             ct.toLowerCase();
             if (ct.startsWith("audio/") || ct.startsWith("video/") || ct.indexOf("ogg") >= 0 || ct.indexOf("html") >= 0 || ct.indexOf("mpegurl") >= 0) {
@@ -937,7 +937,7 @@ static int slHttpGet(const String& url0, SlBufStream& out, bool html = false, St
         if (w < 0 || out.length() == 0) return -3;
         return 200;
     }
-    return -4; // za dużo przekierowań
+    return -4; // too many redirects
 }
 
 static String slUrlEncode(const char* s) {
@@ -957,9 +957,9 @@ static String slUrlEncode(const char* s) {
     return o;
 }
 
-// Adres obrazka przez wsrv.nl (darmowy serwis zmniejszania obrazków), po zwykłym http.
-// fit=outside: proporcje bez zmian, krotszy bok 256 px (radio wycina z niego kwadrat); we: bez powiększania (mała ikona zostaje mała i zasady 48 px działają jak dawniej).
-// SVG nie ma własnego rozmiaru w pikselach, więc bez "we".
+// Image URL through wsrv.nl (free image resizing service), over plain http.
+// fit=outside: aspect ratio kept, shorter side 256 px (the radio cuts a square from it); we: no enlarging (a small icon stays small and the 48 px rule works as before)
+// SVG has no pixel size of its own, so no "we".
 static bool slEndsWithExt(const char* url, const char* ext);
 static String slWsrvUrl(const char* src) {
     String u = String("http://wsrv.nl/?url=") + slUrlEncode(src) + "&w=256&h=256&fit=outside&output=png";
@@ -967,7 +967,7 @@ static String slWsrvUrl(const char* src) {
     return u;
 }
 
-// Zwraca kolejne wartości pola field (adresy http/https) z odpowiedzi JSON, np. "favicon".
+// Returns successive values of field `field` (http/https URLs) from a JSON response, e.g. "favicon".
 static int slParseJsonUrls(const char* json, const char* field, char (*out)[SL_URL_LEN], int maxOut) {
     int         n = 0;
     const char* p = json;
@@ -1000,7 +1000,7 @@ static int slParseJsonUrls(const char* json, const char* field, char (*out)[SL_U
     return n;
 }
 
-// Dopisuje adres do listy, jeśli jeszcze go tam nie ma i jest miejsce.
+// Adds the URL to the list if it is not there yet and there is room.
 static void slAddUrl(char (*list)[SL_URL_LEN], uint8_t* srcs, int& n, int maxN, const char* url, uint8_t src) {
     if (!url || !url[0] || n >= maxN) return;
     for (int j = 0; j < n; j++)
@@ -1010,7 +1010,7 @@ static void slAddUrl(char (*list)[SL_URL_LEN], uint8_t* srcs, int& n, int maxN, 
     n++;
 }
 
-// Nazwa serwera z adresu (bez "www."), małymi literami.
+// Server name from the URL (without "www."), lower case.
 static void slHostOf(const char* url, char* out, size_t len) {
     out[0] = 0;
     const char* p = strstr(url, "://");
@@ -1021,13 +1021,13 @@ static void slHostOf(const char* url, char* out, size_t len) {
     out[i] = 0;
 }
 
-static bool slHostIs(const char* host, const char* domain) { // host == domain albo jego poddomena
+static bool slHostIs(const char* host, const char* domain) { // host == domain or its subdomain
     size_t hl = strlen(host), dl = strlen(domain);
     if (hl < dl || strcmp(host + hl - dl, domain) != 0) return false;
     return hl == dl || host[hl - dl - 1] == '.';
 }
 
-// Strony, których ikona NIE jest logo stacji (portale, serwisy społecznościowe, katalogi radia).
+// Sites whose icon is NOT the station logo (portals, social networks, radio directories).
 static bool slForeignHome(const char* url) {
     static const char* const bad[] = {"laut.fm",     "facebook.com",     "fb.com",   "instagram.com",     "twitter.com", "x.com",
                                       "youtube.com", "tunein.com",       "radio.de", "radio.net",         "radio.pl",    "onlineradiobox.com",
@@ -1040,8 +1040,8 @@ static bool slForeignHome(const char* url) {
     return false;
 }
 
-// Zapytanie do radio-browser; dopisuje adresy logo do listy kandydatów, a strony domowe do homes.
-// false = żaden serwer bazy nie odpowiedział (wtedy "brak logo" byłby nieprawdą).
+// Query to radio-browser; adds logo URLs to the candidate list and home pages to homes.
+// false = no database server answered (then "no logo" would be untrue).
 static bool slRadioBrowser(const String& path, char (*cands)[SL_URL_LEN], uint8_t* srcs, int& nc, uint8_t src, char (*homes)[SL_URL_LEN], int& nh) {
     for (const char* host : RB_HOSTS) {
         SlBufStream out(64 * 1024);
@@ -1055,13 +1055,13 @@ static bool slRadioBrowser(const String& path, char (*cands)[SL_URL_LEN], uint8_
         for (int i = 0; i < nf; i++)
             if (!slForeignHome(found[i])) slAddUrl(homes, nullptr, nh, SL_MAX_HOMES, found[i], 0);
         free(found);
-        return true; // serwer odpowiedział: nie pytamy następnego
+        return true; // the server answered: do not ask the next one
     }
     return false;
 }
 
-// radio-browser: stacje o nazwie ZAWIERAJĄCEJ naszą nazwę, ale tylko te nadające z tego samego serwera
-// (np. "EMAUS" -> "Radio Emaus" z innym strumieniem na stream.radioemaus.pl). Sama nazwa nie wystarcza.
+// radio-browser: stations whose name CONTAINS our name, but only those streaming from the same server
+// (e.g. "EMAUS" -> "Radio Emaus" with another stream on stream.radioemaus.pl). The name alone is not enough.
 static void slRadioBrowserSameHost(const char* name, const char* streamUrl, char (*cands)[SL_URL_LEN], uint8_t* srcs, int& nc, char (*homes)[SL_URL_LEN], int& nh) {
     char host[96];
     slHostOf(streamUrl, host, sizeof(host));
@@ -1074,7 +1074,7 @@ static void slRadioBrowserSameHost(const char* name, const char* streamUrl, char
         if (!f) return;
         char* p = (char*)out.data();
         char  h2[96];
-        while ((p = strchr(p, '{')) != nullptr) { // jeden obiekt = jedna stacja (bez zagnieżdżeń)
+        while ((p = strchr(p, '{')) != nullptr) { // one object = one station (no nesting)
             char* e = strchr(p, '}');
             if (!e) break;
             *e = 0;
@@ -1099,10 +1099,10 @@ static void slRadioBrowserSameHost(const char* name, const char* streamUrl, char
     }
 }
 
-// Strona zgadnięta z adresu strumienia: domena serwera (np. streams.radiobob.de -> radiobob.de),
-// ale TYLKO gdy jej nazwa występuje w nazwie stacji ("RADIO BOB! ..." zawiera "radiobob").
-// Dzięki temu domena firmy hostingowej (np. stream24.net, unitedradio.it) nie da cudzego logo.
-static void slNormName(const char* in, char* out, size_t len) { // małe litery i cyfry, bez reszty
+// Home page guessed from the stream URL: the server domain (e.g. streams.radiobob.de -> radiobob.de),
+// but ONLY when its name appears in the station name ("RADIO BOB! ..." contains "radiobob").
+// This way a hosting company domain (e.g. stream24.net, unitedradio.it) does not give someone else's logo.
+static void slNormName(const char* in, char* out, size_t len) { // lower-case letters and digits, nothing else
     size_t o = 0;
     for (const uint8_t* p = (const uint8_t*)in; *p && o < len - 1; p++)
         if (isalnum(*p)) out[o++] = tolower(*p);
@@ -1111,14 +1111,14 @@ static void slNormName(const char* in, char* out, size_t len) { // małe litery 
 static void slAddGuessedHome(const char* name, const char* streamUrl, char (*homes)[SL_URL_LEN], int& nh) {
     char host[96];
     slHostOf(streamUrl, host, sizeof(host));
-    if (!host[0] || isdigit((uint8_t)host[strlen(host) - 1])) return; // adres IP
+    if (!host[0] || isdigit((uint8_t)host[strlen(host) - 1])) return; // IP address
     const char* lab[12];
     int         nl = 0;
     lab[nl++] = host;
     for (char* c = host; *c && nl < 12; c++)
         if (*c == '.') lab[nl++] = c + 1;
     if (nl < 2) return;
-    // domena: dwa ostatnie człony, trzy przy np. .co.uk / .com.pl
+    // domain: last two parts, three for e.g. .co.uk / .com.pl
     int b = nl - 2;
     if (nl >= 3 && strlen(lab[nl - 1]) == 2 && (strncmp(lab[nl - 2], "co.", 3) == 0 || strncmp(lab[nl - 2], "com.", 4) == 0 ||
                                                 strncmp(lab[nl - 2], "org.", 4) == 0 || strncmp(lab[nl - 2], "net.", 4) == 0))
@@ -1135,7 +1135,7 @@ static void slAddGuessedHome(const char* name, const char* streamUrl, char (*hom
     char url[128];
     snprintf(url, sizeof(url), "https://%s/", lab[b]);
     if (slForeignHome(url)) return;
-    for (int j = 0; j < nh; j++) { // ta sama strona już jest (np. z radio-browser)
+    for (int j = 0; j < nh; j++) { // the same page is already there (e.g. from radio-browser)
         char h2[96];
         slHostOf(homes[j], h2, sizeof(h2));
         if (strcmp(h2, lab[b]) == 0) return;
@@ -1143,12 +1143,12 @@ static void slAddGuessedHome(const char* name, const char* streamUrl, char (*hom
     slAddUrl(homes, nullptr, nh, SL_MAX_HOMES, url, 0);
 }
 
-// Stacje laut.fm: obrazek stacji z API laut.fm (strona laut.fm ma ikonę serwisu, nie stacji).
+// laut.fm stations: the station picture from the laut.fm API (the laut.fm page has the service icon, not the station's).
 static void slLautFm(const char* streamUrl, char (*cands)[SL_URL_LEN], uint8_t* srcs, int& nc) {
     char host[96];
     slHostOf(streamUrl, host, sizeof(host));
     if (!slHostIs(host, "laut.fm")) return;
-    // nazwa stacji = ostatni człon ścieżki: stream.laut.fm/<nazwa> albo <nazwa>.stream.laut.fm/<nazwa>
+    // station name = last path part: stream.laut.fm/<name> or <name>.stream.laut.fm/<name>
     const char* p = strstr(streamUrl, "://");
     p = p ? strchr(p + 3, '/') : nullptr;
     if (!p) return;
@@ -1171,12 +1171,12 @@ static void slLautFm(const char* streamUrl, char (*cands)[SL_URL_LEN], uint8_t* 
     free(found);
 }
 
-// Wartość atrybutu name w znaczniku HTML [t, e). false = brak.
+// Value of attribute `name` in an HTML tag [t, e). false = none.
 static bool slAttr(const char* t, const char* e, const char* name, char* out, size_t len) {
     const size_t nl = strlen(name);
     for (const char* p = t; p + nl < e; p++) {
         if (strncasecmp(p, name, nl) != 0) continue;
-        if (p > t && !isspace((uint8_t)p[-1])) continue; // np. "data-href" to nie "href"
+        if (p > t && !isspace((uint8_t)p[-1])) continue; // e.g. "data-href" is not "href"
         const char* q = p + nl;
         while (q < e && isspace((uint8_t)*q)) q++;
         if (q >= e || *q != '=') continue;
@@ -1193,7 +1193,7 @@ static bool slAttr(const char* t, const char* e, const char* name, char* out, si
     return false;
 }
 
-static bool slEndsWithExt(const char* url, const char* ext) { // rozszerzenie przed ?/#, bez wielkości liter
+static bool slEndsWithExt(const char* url, const char* ext) { // extension before ?/#, case-insensitive
     size_t n = strcspn(url, "?#"), el = strlen(ext);
     return n >= el && strncasecmp(url + n - el, ext, el) == 0;
 }
@@ -1203,7 +1203,7 @@ struct SlFound {
     char url[SL_URL_LEN];
 };
 
-// Wstawia adres na miejsce najsłabszego z n wyników (jeśli lepszy).
+// Puts the URL in place of the weakest of n results (if better).
 static void slKeepBest(SlFound* f, int n, int score, const char* url) {
     int worst = 0;
     for (int i = 1; i < n; i++)
@@ -1214,7 +1214,7 @@ static void slKeepBest(SlFound* f, int n, int score, const char* url) {
     }
 }
 
-// Wartość tekstowa pola "field" w JSON-ie w zakresie [p, e): bez znaków ucieczki poza \/.
+// Text value of field "field" in JSON within [p, e): no escapes except \/.
 static bool slJsonField(const char* p, const char* e, const char* field, char* out, size_t len) {
     char tag[24];
     snprintf(tag, sizeof(tag), "\"%s\"", field);
@@ -1236,7 +1236,7 @@ static bool slJsonField(const char* p, const char* e, const char* field, char* o
     return false;
 }
 
-// manifest.json strony (ikony aplikacji na telefon, zwykle PNG 192/512 px): najlepsze dopisuje do f.
+// The site's manifest.json (phone app icons, usually PNG 192/512 px): adds the best ones to f.
 static void slManifestIcons(const String& murl, SlFound* f, int n) {
     SlBufStream m(48 * 1024);
     String      base;
@@ -1258,14 +1258,14 @@ static void slManifestIcons(const String& murl, SlFound* f, int n) {
         int size = slJsonField(p, e, "sizes", sz, sizeof(sz)) ? atoi(sz) : 0;
         if (slJsonField(p, e, "purpose", pu, sizeof(pu)) && strstr(pu, "monochrome")) continue;
         if (strncmp(src, "data:", 5) == 0) continue;
-        if (!size && slEndsWithExt(src, ".svg")) size = 256; // SVG ("sizes":"any") da się powiększyć
+        if (!size && slEndsWithExt(src, ".svg")) size = 256; // SVG ("sizes":"any") can be enlarged
         if (size < 96) continue;
-        slKeepBest(f, n, 900 + (size > 512 ? 512 : size), slResolve(base, String(src)).c_str()); // po apple-touch-icon
+        slKeepBest(f, n, 900 + (size > 512 ? 512 : size), slResolve(base, String(src)).c_str()); // after apple-touch-icon
     }
     free(src);
 }
 
-// Strona domowa stacji: szuka ikon (apple-touch-icon, duże ikony, manifest.json) i og:image, najlepsze dopisuje do kandydatów.
+// Station home page: looks for icons (apple-touch-icon, large icons, manifest.json) and og:image, adds the best to the candidates.
 static void slHomeIcons(const char* home, char (*cands)[SL_URL_LEN], uint8_t* srcs, int& nc) {
     SlBufStream page(SL_HTML_MAX);
     String      base;
@@ -1274,7 +1274,7 @@ static void slHomeIcons(const char* home, char (*cands)[SL_URL_LEN], uint8_t* sr
     if (code != 200 || !page.data()) return;
     const char* h = (const char*)page.data();
     const char* end = h + page.length();
-    const char* headEnd = strcasestr(h, "</head>"); // ikony są w nagłówku strony
+    const char* headEnd = strcasestr(h, "</head>"); // icons are in the page header
     if (headEnd) end = headEnd;
 
     SlFound* f = (SlFound*)ps_calloc(4, sizeof(SlFound)); // 4 najlepsze
@@ -1299,17 +1299,17 @@ static void slHomeIcons(const char* home, char (*cands)[SL_URL_LEN], uint8_t* sr
             int size = 0;
             if (slAttr(p, e, "sizes", sz, sizeof(sz))) size = atoi(sz);
             if (strstr(rel, "manifest")) {
-                if (!manifest[0]) strlcpy(manifest, v, sizeof(manifest)); // ikony aplikacji (PWA), sprawdzimy niżej
+                if (!manifest[0]) strlcpy(manifest, v, sizeof(manifest)); // app icons (PWA), checked below
             } else if (strstr(rel, "apple-touch-icon")) {
                 score = 1000 + (size ? size : 180);
                 hasApple = true;
             } else if (strstr(rel, "icon") && !strstr(rel, "mask")) {
-                if (!size && slEndsWithExt(v, ".svg")) size = 256; // ikona SVG: wsrv.nl zrobi z niej dowolny rozmiar
-                score = size >= 64 ? size : 0; // małe ikony karty przeglądarki (16/32 px) są za małe
+                if (!size && slEndsWithExt(v, ".svg")) size = 256; // SVG icon: wsrv.nl makes any size from it
+                score = size >= 64 ? size : 0; // small browser tab icons (16/32 px) are too small
             }
         } else if (isMeta && (slAttr(p, e, "property", prop, sizeof(prop)) || slAttr(p, e, "name", prop, sizeof(prop))) &&
                    strcasecmp(prop, "og:image") == 0 && slAttr(p, e, "content", v, SL_URL_LEN)) {
-            score = 50; // obrazek do udostępniania: często logo, czasem baner (odrzuci go sprawdzenie proporcji)
+            score = 50; // sharing image: often the logo, sometimes a banner (the aspect check rejects it)
         }
         p = e;
         if (score <= 0 || strncmp(v, "data:", 5) == 0) continue;
@@ -1317,7 +1317,7 @@ static void slHomeIcons(const char* home, char (*cands)[SL_URL_LEN], uint8_t* sr
     }
     free(v);
     if (manifest[0] && strncmp(manifest, "data:", 5) != 0) slManifestIcons(slResolve(base, String(manifest)), f, 4);
-    for (;;) { // od najlepszego
+    for (;;) { // best first
         int best = -1;
         for (int i = 0; i < 4; i++)
             if (f[i].score > 0 && (best < 0 || f[i].score > f[best].score)) best = i;
@@ -1326,7 +1326,7 @@ static void slHomeIcons(const char* home, char (*cands)[SL_URL_LEN], uint8_t* sr
         f[best].score = 0;
     }
     free(f);
-    if (!hasApple) slAddUrl(cands, srcs, nc, SL_MAX_CANDS, slResolve(base, "/apple-touch-icon.png").c_str(), SLS_HOME | SLS_GUESS); // zwyczajowe miejsce
+    if (!hasApple) slAddUrl(cands, srcs, nc, SL_MAX_CANDS, slResolve(base, "/apple-touch-icon.png").c_str(), SLS_HOME | SLS_GUESS); // the usual place
 }
 
 /* ------------------------------------------------------------------ obraz */
@@ -1335,8 +1335,8 @@ static uint16_t be16(const uint8_t* p) { return (p[0] << 8) | p[1]; }
 static uint32_t be32(const uint8_t* p) { return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3]; }
 static uint32_t le32(const uint8_t* p) { return ((uint32_t)p[3] << 24) | ((uint32_t)p[2] << 16) | ((uint32_t)p[1] << 8) | p[0]; }
 
-// Plik ICO (ikona strony) z obrazkami PNG w środku: wskazuje największy PNG. false = to nie ICO z PNG.
-// Tylko odczyt spisu w pliku, bez dekodowania: praktycznie nic nie kosztuje.
+// ICO file (site icon) with PNG images inside: points to the largest PNG. false = not an ICO with PNG.
+// Only reads the header in the file, no decoding: costs practically nothing.
 static bool slIcoPng(const uint8_t*& d, size_t& len) {
     static const uint8_t pngSig[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
     if (len < 22 || d[0] != 0 || d[1] != 0 || d[2] != 1 || d[3] != 0) return false;
@@ -1347,7 +1347,7 @@ static bool slIcoPng(const uint8_t*& d, size_t& len) {
     for (uint16_t i = 0; i < cnt && 6 + 16 * (size_t)(i + 1) <= len; i++) {
         const uint8_t* e = d + 6 + 16 * i;
         const uint32_t sz = le32(e + 8), off = le32(e + 12);
-        if (off >= len || sz > len - off || sz < 24 || memcmp(d + off, pngSig, 8) != 0) continue; // obrazki BMP pomijamy
+        if (off >= len || sz > len - off || sz < 24 || memcmp(d + off, pngSig, 8) != 0) continue; // BMP images are skipped
         const uint32_t w = be32(d + off + 16);
         if (w > bestW) {
             bestW = w;
@@ -1361,7 +1361,7 @@ static bool slIcoPng(const uint8_t*& d, size_t& len) {
     return true;
 }
 
-// Rozpoznaje format i wymiary. Zwraca SLR_NONE albo powód odrzucenia.
+// Detects the format and size. Returns SLR_NONE or the rejection reason.
 static uint8_t slProbe(const uint8_t* d, size_t len, bool& isPng, uint32_t& w, uint32_t& h) {
     static const uint8_t pngSig[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
     w = h = 0;
@@ -1400,7 +1400,7 @@ static uint8_t slProbe(const uint8_t* d, size_t len, bool& isPng, uint32_t& w, u
         }
         return SLR_DECODE;
     }
-    return SLR_FORMAT; // ICO bez PNG w środku, GIF, WebP, SVG, HTML...
+    return SLR_FORMAT; // ICO without PNG inside, GIF, WebP, SVG, HTML...
 }
 
 static inline void rgbOf(uint16_t c, int& r, int& g, int& b) {
@@ -1409,21 +1409,21 @@ static inline void rgbOf(uint16_t c, int& r, int& g, int& b) {
     b = (c & 0x1F) * 255 / 31;
 }
 
-// Dekoduje, pomniejsza do SLOGO_W x SLOGO_H (uśrednianie), sprawdza widoczność. out: SLOGO_W*SLOGO_H RGB565.
-// (MB) Obrazek mniejszy niż pole (np. 64 px przy logo 128) jest powiększany (każdy piksel źródła na kilka pól).
+// Decodes, scales to SLOGO_W x SLOGO_H (averaging), checks visibility. out: SLOGO_W*SLOGO_H RGB565.
+// (MB) An image smaller than the field (e.g. 64 px for a 128 logo) is enlarged (each source pixel covers several cells).
 static uint8_t slConvert(const uint8_t* d, size_t len, uint16_t bg, uint16_t* out) {
-    slIcoPng(d, len); // ICO z PNG w środku: dalej jak zwykły PNG
+    slIcoPng(d, len); // ICO with PNG inside: continue as a normal PNG
     bool     isPng = false;
     uint32_t w, h;
     uint8_t  r = slProbe(d, len, isPng, w, h);
     if (r != SLR_NONE) return r;
     if (!w || !h) return SLR_DECODE;
     if (w > SL_MAX_DIM || h > SL_MAX_DIM) return SLR_HUGE;
-    if (isPng && (uint64_t)w * h > SL_MAX_PNG_PIX) return SLR_HUGE; // PNG dekoduje się w całości, bez przerw
+    if (isPng && (uint64_t)w * h > SL_MAX_PNG_PIX) return SLR_HUGE; // a PNG is decoded in one go, without pauses
     if (min(w, h) < SL_MIN_SIDE) return SLR_SMALL;
     if ((float)max(w, h) / (float)min(w, h) > SL_MAX_ASPECT) return SLR_ASPECT;
 
-    const float s = min(1.0f, (float)SL_DECODE_MAX / (float)min(w, h)); // (MB) krotszy bok: z niego jest wycinany kwadrat
+    const float s = min(1.0f, (float)SL_DECODE_MAX / (float)min(w, h)); // (MB) shorter side: the square is cut from it
     const int   dw = max(1, (int)(w * s + 0.5f));
     const int   dh = max(1, (int)(h * s + 0.5f));
 
@@ -1438,10 +1438,10 @@ static uint8_t slConvert(const uint8_t* d, size_t len, uint16_t bg, uint16_t* ou
         return SLR_DECODE;
     }
 
-    // (MB) logo nie-kwadratowe: wycinamy srodkowy kwadrat (nadmiar z bokow albo z gory i dolu odpada), cale pole wypelnione
+    // (MB) non-square logo: cut the center square (the excess on the sides or top and bottom is dropped), whole field filled
     const int tw = SLOGO_W, th = SLOGO_H;
-    const int cs = min(dw, dh);                         // bok wycinanego kwadratu w obrazku zdekodowanym
-    const int cx0 = (dw - cs) / 2, cy0 = (dh - cs) / 2; // jego lewy gorny rog
+    const int cs = min(dw, dh);                         // side of the cut square in the decoded image
+    const int cx0 = (dw - cs) / 2, cy0 = (dh - cs) / 2; // its top left corner
 
     const size_t accN = (size_t)tw * th;
     uint32_t*    acc = (uint32_t*)ps_calloc(accN * 4, sizeof(uint32_t)); // r,g,b,n
@@ -1452,7 +1452,7 @@ static uint8_t slConvert(const uint8_t* d, size_t len, uint16_t bg, uint16_t* ou
         spr.deleteSprite();
         return SLR_MEMORY;
     }
-    // (MB) każde pole celu = średnia z prostokąta źródła; przy powiększaniu prostokąt ma 1 piksel
+    // (MB) each target cell = average of a source rectangle; when enlarging the rectangle is 1 pixel
     for (int sy = 0; sy < cs; sy++) {
         spr.readRect(cx0, cy0 + sy, cs, 1, row); // LovyanGFX oddaje tu bajty zamienione (swap565)
         const int ty0 = sy * th / cs, ty1 = max(ty0 + 1, (sy + 1) * th / cs);
@@ -1508,7 +1508,7 @@ static uint8_t slConvert(const uint8_t* d, size_t len, uint16_t bg, uint16_t* ou
 
 /* ------------------------------------------------------------------ praca w tle */
 
-// Czeka, aż bufor audio będzie pełny. false = nie teraz (przerwać).
+// Waits until the audio buffer is full. false = not now (abort).
 static bool slAudioCalm(uint32_t maxWaitMs, uint8_t seconds = SL_BUF_SECONDS) {
     const uint32_t t0 = millis();
     for (;;) {
@@ -1522,8 +1522,8 @@ static bool slAudioCalm(uint32_t maxWaitMs, uint8_t seconds = SL_BUF_SECONDS) {
     }
 }
 
-// Zajętość pamięci liczona raz (przy starcie i po sprzątaniu), potem tylko doliczana:
-// LittleFS.usedBytes() przechodzi cały system plików i na ~0,7 s wstrzymuje oba rdzenie (dźwięk!).
+// Storage usage counted once (at start and after cleanup), then only adjusted:
+// LittleFS.usedBytes() walks the whole file system and stalls both cores for ~0.7 s (audio!).
 static volatile size_t s_fsTotal = 0, s_fsUsed = 0;
 static void            slFsMeasure() {
     s_fsTotal = LittleFS.totalBytes();
@@ -1550,14 +1550,14 @@ bool StationLogo::_process(uint16_t num, bool force) {
         SlLock l(_mtx);
         Rec*   r = _find(key);
         hasFile = r && (r->flags & SLF_FILE);
-        if (r && r->status == SL_MANUAL && !force) return false; // ręczne: tylko na wyraźne polecenie
+        if (r && r->status == SL_MANUAL && !force) return false; // manual: only on an explicit command
         if (!force && r) {
-            if (r->status == SL_OK && (hasFile || _urlFor(key, nullptr, 0))) return false; // jest plik albo adres (obrazek pobierze _quick)
+            if (r->status == SL_OK && (hasFile || _urlFor(key, nullptr, 0))) return false; // there is a file or a URL (_quick downloads the image)
             uint16_t age = (today && r->day && today >= r->day) ? today - r->day : 0xFFFF;
             if ((r->status == SL_NOTFOUND || r->status == SL_REJECTED) && age < SL_RETRY_DAYS) return false;
             if (r->status == SL_ERROR && age < SL_RETRY_ERRDAYS) return false;
         }
-        if (!r && LittleFS.exists(path)) { // plik jest, a spisu brak (np. po wgraniu systemu plików)
+        if (!r && LittleFS.exists(path)) { // the file exists but the index entry is missing (e.g. after a file system upload)
             hasFile = true;
             if (!force) {
                 _set(key, SL_OK, SLS_NONE, SLR_NONE, 1);
@@ -1569,7 +1569,7 @@ bool StationLogo::_process(uint16_t num, bool force) {
     snprintf(_busy, sizeof(_busy), "%u. %s", num, name);
     Serial.printf("[LOGO] #%u '%s': szukam logo\n", num, name);
 
-    // lista adresów w PSRAM (6 x 512 B nie mieści się wygodnie na stosie zadania)
+    // URL list in PSRAM (6 x 512 B does not fit comfortably on the task stack)
     struct PsBuf {
         void* p;
         ~PsBuf() { free(p); }
@@ -1579,17 +1579,17 @@ bool StationLogo::_process(uint16_t num, bool force) {
         return false;
     }
     char(*cands)[SL_URL_LEN] = (char(*)[SL_URL_LEN])candsMem.p;
-    char(*homes)[SL_URL_LEN] = cands + SL_MAX_CANDS; // strony domowe stacji
+    char(*homes)[SL_URL_LEN] = cands + SL_MAX_CANDS; // station home pages
     uint8_t srcs[SL_MAX_CANDS];
     int     nc = 0, nh = 0;
     if (_icyNum == num && _icyUrl[0]) slAddUrl(cands, srcs, nc, SL_MAX_CANDS, _icyUrl, SLS_ICY);
-    {   // strona podana kiedyś przez samą stację (icy-url, zapamiętana), potem bieżąca
+    {   // page once given by the station itself (icy-url, remembered), then the current one
         char hb[sizeof(Home::url)];
         if (_homeFor(key, hb, sizeof(hb))) slAddUrl(homes, nullptr, nh, SL_MAX_HOMES, hb, 0);
     }
     if (_icyHomeNum == num && _icyHome[0] && !slForeignHome(_icyHome)) slAddUrl(homes, nullptr, nh, SL_MAX_HOMES, _icyHome, 0);
-    uint8_t phase = 0; // kolejne źródła: 1 radio-browser po nazwie, 2 podobna nazwa + ten sam serwer, 3 laut.fm,
-                       // 4.. strony domowe (na końcu strona zgadnięta z adresu strumienia)
+    uint8_t phase = 0; // successive sources: 1 radio-browser by name, 2 similar name + same server, 3 laut.fm,
+                       // 4.. home pages (the page guessed from the stream URL last)
     uint8_t lastReason = SLR_NONE;
     bool    netError = false;
     int     tried = 0;
@@ -1606,15 +1606,15 @@ bool StationLogo::_process(uint16_t num, bool force) {
         return true;
     }
     for (int i = 0;; i++) {
-        // kandydaci się skończyli: następne źródło (każde dopiero wtedy, gdy wcześniejsze nic nie dały)
+        // candidates used up: next source (each only when the earlier ones gave nothing)
         while (i >= nc && phase < 3 + SL_MAX_HOMES) {
             phase++;
             if (phase == 4) slAddGuessedHome(name, url, homes, nh);
-            if (phase >= 4 && phase - 4 >= nh) continue; // nie ma tylu stron domowych
+            if (phase >= 4 && phase - 4 >= nh) continue; // there are not that many home pages
             if (!slAudioCalm(60000)) {
                 free(img);
                 _busy[0] = 0;
-                return true; // spróbuje następnym razem
+                return true; // will try next time
             }
             if (phase == 1)
                 slRadioBrowser(String("/json/stations/bynameexact/") + slUrlEncode(name) + "?hidebroken=true&limit=10", cands, srcs, nc, SLS_RB_NAME, homes, nh);
@@ -1629,12 +1629,12 @@ bool StationLogo::_process(uint16_t num, bool force) {
         if (!slAudioCalm(60000)) {
             free(img);
             _busy[0] = 0;
-            return true; // spróbuje następnym razem
+            return true; // will try next time
         }
         const bool    guess = srcs[i] & SLS_GUESS;
         const uint8_t src = srcs[i] & ~SLS_GUESS;
-        // Najpierw przez wsrv.nl: zwykłe http (bez szyfrowania), obrazek już pomniejszony do 256 px i zamieniony na PNG
-        // (także ICO, SVG, WebP, GIF, JPG progresywny). Gdy wsrv.nl nie da rady (np. serwer stacji go blokuje): wprost.
+        // First through wsrv.nl: plain http (no encryption), image already scaled to 256 px and converted to PNG
+        // (also ICO, SVG, WebP, GIF, progressive JPG). When wsrv.nl fails (e.g. the station server blocks it): directly.
         SlBufStream  viaW(256 * 1024), direct(SL_MAX_FILE);
         SlBufStream* data = &viaW;
         int          code = slHttpGet(slWsrvUrl(cands[i]), viaW);
@@ -1642,12 +1642,12 @@ bool StationLogo::_process(uint16_t num, bool force) {
             data = &direct;
             code = slHttpGet(String(cands[i]), direct);
         }
-        if (code == SL_ERR_HELD) break; // wgrywanie: koniec bez zmian (niżej)
-        if (guess && code != 200) continue; // zgadnięty adres nie istnieje: nic się nie stało
+        if (code == SL_ERR_HELD) break; // upload in progress: stop without changes (below)
+        if (guess && code != 200) continue; // the guessed URL does not exist: no harm done
         tried++;
         if (code != 200) {
             lastReason = code == -1000 ? SLR_HUGE : SLR_DOWNLOAD;
-            if (code != -1000 && code > -100) netError = true; // błąd połączenia (nie odpowiedź 4xx/5xx)
+            if (code != -1000 && code > -100) netError = true; // connection error (not a 4xx/5xx response)
             Serial.printf("[LOGO]   %s -> błąd pobierania (%d)\n", cands[i], code);
             continue;
         }
@@ -1657,16 +1657,16 @@ bool StationLogo::_process(uint16_t num, bool force) {
             lastReason = reason;
             continue;
         }
-        if (slHeld()) break; // wgrywanie: nie zapisujemy teraz na flash
-        _setUrl(key, cands[i]); // adres zapamiętany: następnym razem jedno pobranie zamiast szukania
+        if (slHeld()) break; // upload in progress: no flash write now
+        _setUrl(key, cands[i]); // URL remembered: next time one download instead of a search
         _cachePut(key, img);
-        // plik na flash tylko dla 20 ulubionych (inne: adres + PSRAM), i tylko gdy radio nie gra;
-        // w czasie grania logo czeka w PSRAM, zapisze je _promoteTop po zatrzymaniu radia
+        // file on flash only for the top 20 (others: URL + PSRAM), and only when the radio is not playing;
+        // during playback the logo waits in PSRAM, _promoteTop writes it after the radio stops
         const bool wantFile = _isTop(key);
         const bool flashOk = wantFile && slFlashOk();
         const bool saved = flashOk && _saveFile(key, img, hasFile, src, SL_OK);
         if (!saved) {
-            // stary plik (stacja spoza 20) zostaje do sprzątania, gdy radio nie gra
+            // the old file (station outside the top 20) stays until cleanup, when the radio is not playing
             _set(key, SL_OK, src, flashOk ? SLR_NOSPACE : SLR_NONE, (hasFile && LittleFS.exists(path)) ? 1 : 0);
             _lastChangedKey = key;
             _version++;
@@ -1678,11 +1678,11 @@ bool StationLogo::_process(uint16_t num, bool force) {
     }
     free(img);
     if (slHeld()) {
-        // przerwane przez wgrywanie: stan bez zmian, spróbuje później
+        // interrupted by an upload: state unchanged, will try later
     } else if (force && hasFile) {
-        // "pobierz ponownie" bez lepszego wyniku: stare logo zostaje
+        // "download again" without a better result: the old logo stays
     } else if (tried == 0 && !rbOk) {
-        _set(key, SL_ERROR, SLS_NONE, SLR_DOWNLOAD); // baza nie odpowiadała: spróbuje jutro, nie za 30 dni
+        _set(key, SL_ERROR, SLS_NONE, SLR_DOWNLOAD); // the database did not answer: try tomorrow, not in 30 days
     } else if (tried == 0) {
         _set(key, SL_NOTFOUND, SLS_NONE, SLR_NONE);
     } else if (netError && lastReason == SLR_DOWNLOAD) {
@@ -1694,13 +1694,13 @@ bool StationLogo::_process(uint16_t num, bool force) {
     return true;
 }
 
-// Zapis logo na flash (status, flagi, licznik zmian). false = brak miejsca albo błąd zapisu (stan bez zmian).
+// Writes the logo to flash (status, flags, change counter). false = no room or write error (state unchanged).
 bool StationLogo::_saveFile(uint32_t key, const uint16_t* img, bool hasFile, uint8_t src, uint8_t status) {
     if (slHeld()) return false;
     if (!slFsHasRoom(hasFile) && !_makeRoom(key)) return false;
     char path[32];
     pathFor(key, path, sizeof(path));
-    bool same = false; // to samo logo co w pliku: nie zapisujemy drugi raz (zapis do flash wstrzymuje dźwięk)
+    bool same = false; // the same logo as in the file: do not write again (a flash write stalls the audio)
     if (hasFile) {
         uint16_t* old = (uint16_t*)ps_malloc(SLOGO_BYTES);
         File      f = LittleFS.open(path, "r");
@@ -1709,7 +1709,7 @@ bool StationLogo::_saveFile(uint32_t key, const uint16_t* img, bool hasFile, uin
         free(old);
     }
     if (!same) {
-        // kawałkami po 4 KB (blok flash) z przerwą: dźwięk ma czas uzupełnić bufor między zatrzymaniami
+        // in 4 KB chunks (flash block) with a pause: the audio has time to refill the buffer between stalls
         uint32_t t0 = millis();
         File     f = LittleFS.open(path, "w");
         bool     ok = (bool)f;
@@ -1739,8 +1739,8 @@ bool StationLogo::_saveFile(uint32_t key, const uint16_t* img, bool hasFile, uin
     return true;
 }
 
-// Brak miejsca: usuwa plik logo najrzadziej słuchanej stacji spoza ulubionych (logo pobrane przez radio,
-// nie ręczne). Adres zostaje, więc przy słuchaniu logo wróci do PSRAM.
+// No room: deletes the logo file of the least listened station outside the favourites (logo downloaded by the radio,
+// not manual). The URL stays, so the logo comes back to PSRAM when listening.
 bool StationLogo::_makeRoom(uint32_t forKey) {
     uint32_t top[SL_TOP_N];
     int      nt = _topKeys(top, SL_TOP_N);
@@ -1780,9 +1780,9 @@ bool StationLogo::_makeRoom(uint32_t forKey) {
     return slFsHasRoom(false);
 }
 
-// Radio nie gra od 2 min: usuwa plik logo jednej stacji spoza SL_KEEP_N najczęściej słuchanych (logo pobrane
-// przez radio, nie ręczne, nie stacji pokazanej na ekranie). Adres logo zostaje: przy słuchaniu logo wróci do PSRAM.
-// Stacja bez zapamiętanego adresu (pliki z dawnych wersji) dostaje stan "nie sprawdzano": radio poszuka logo przy słuchaniu.
+// Radio not playing for 2 min: deletes the logo file of one station outside the SL_KEEP_N most listened (logo downloaded
+// by the radio, not manual, not the station shown on screen). The logo URL stays: the logo returns to PSRAM when listening.
+// A station without a remembered URL (files from old versions) gets the "not checked" state: the radio searches when listening.
 bool StationLogo::_cleanOne() {
     uint32_t  keep[SL_KEEP_N];
     const int nk = _topKeys(keep, SL_KEEP_N);
@@ -1832,7 +1832,7 @@ void StationLogo::_countFiles() {
     const int nk = _topKeys(keep, SL_KEEP_N);
     SlLock    l(_mtx);
     uint16_t  nf = 0, nm = 0, nc = 0, nw = 0;
-    for (int j = 0; j < nk && j < SL_TOP_N; j++) { // ulubione z logo tylko w PSRAM: czekają na zapis
+    for (int j = 0; j < nk && j < SL_TOP_N; j++) { // favourites with the logo only in PSRAM: waiting to be written
         const Rec* r = _find(keep[j]);
         if (r && r->status == SL_OK && !(r->flags & SLF_FILE) && _cacheHas(keep[j])) nw++;
     }
@@ -1854,10 +1854,10 @@ void StationLogo::_countFiles() {
     _nWait = nw;
 }
 
-// Ulubione stacje (najczęściej słuchane): logo, które jest w PSRAM, zapisuje na stałe. Jedno na wywołanie.
+// Favourite stations (most listened): writes the logo that is in PSRAM permanently. One per call.
 void StationLogo::_promoteTop() {
-    if (!slFlashOk()) return; // radio gra: po zatrzymaniu
-    { // (MB) najpierw logo wgrane z panelu w czasie grania
+    if (!slFlashOk()) return; // radio playing: after it stops
+    { // (MB) first the logo uploaded from the panel during playback
         uint32_t pk = 0;
         {
             SlLock l(_mtx);
@@ -1867,17 +1867,17 @@ void StationLogo::_promoteTop() {
         if (pk) {
             uint16_t* img = (uint16_t*)ps_malloc(SLOGO_BYTES);
             const bool have = img && _cacheGet(pk, img);
-            if (have) saveManual(pk, (const uint8_t*)img, SLOGO_BYTES); // radio nie gra: zapis od razu, zdejmuje SLF_PEND
+            if (have) saveManual(pk, (const uint8_t*)img, SLOGO_BYTES); // radio not playing: write right away, clears SLF_PEND
             else {
                 SlLock l(_mtx);
                 Rec*   r = _find(pk);
                 if (r) {
                     r->flags &= ~SLF_PEND;
-                    if (!(r->flags & SLF_FILE)) r->status = SL_NONE; // obrazka już nie ma: radio poszuka samo
+                    if (!(r->flags & SLF_FILE)) r->status = SL_NONE; // the image is gone: the radio will search by itself
                 }
             }
             free(img);
-            return; // jeden zapis naraz
+            return; // one write at a time
         }
     }
     uint32_t top[SL_TOP_N];
@@ -1896,12 +1896,12 @@ void StationLogo::_promoteTop() {
         if (!_cacheGet(top[i], img)) continue;
         if (_saveFile(top[i], img, false, src, SL_OK))
             Serial.printf("[LOGO] %08lx: ulubiona stacja, logo zapisane na stałe\n", (unsigned long)top[i]);
-        break; // najwyżej jeden zapis naraz (następny za minutę)
+        break; // at most one write at a time (next in a minute)
     }
     free(img);
 }
 
-// Stacja gra 5 s, logo ma tylko adres: jedno pobranie do PSRAM. true = była praca.
+// Station has played for 5 s, the logo has only a URL: one download to PSRAM. true = there was work.
 bool StationLogo::_quick(uint16_t num) {
     char name[BUFLEN];
     if (!stationAt(num, name, sizeof(name), nullptr, 0)) return false;
@@ -1910,7 +1910,7 @@ bool StationLogo::_quick(uint16_t num) {
     {
         SlLock l(_mtx);
         Rec*   r = _find(key);
-        if (!r || r->status != SL_OK || (r->flags & SLF_FILE)) return false; // jest plik albo logo trzeba dopiero znaleźć
+        if (!r || r->status != SL_OK || (r->flags & SLF_FILE)) return false; // there is a file or the logo still has to be found
         src = r->source;
     }
     if (_cacheHas(key)) return false;
@@ -1933,12 +1933,12 @@ bool StationLogo::_quick(uint16_t num) {
     if (img) reason = slConvert(data->data(), data->length(), config.theme.background, img);
     if (code == 200 && reason == SLR_NONE) {
         _cachePut(key, img);
-        if (_isTop(key) && slFlashOk()) _saveFile(key, img, false, src, SL_OK); // zwykle radio gra: później _promoteTop
+        if (_isTop(key) && slFlashOk()) _saveFile(key, img, false, src, SL_OK); // usually the radio is playing: later _promoteTop
         _lastChangedKey = key;
         _version++;
         Serial.printf("[LOGO] #%u: logo z zapamiętanego adresu\n", num);
     } else if (code != SL_ERR_HELD && (code == 200 || code <= -400)) {
-        // adres już nie działa (brak pliku, inny obrazek): szukanie od nowa po 15 s grania
+        // the URL no longer works (no file, different image): search again after 15 s of playback
         Serial.printf("[LOGO] #%u: zapamiętany adres nie działa (%d, %u), szukam od nowa\n", num, code, reason);
         _dropUrl(key);
         _set(key, SL_NONE, SLS_NONE, SLR_NONE, 0);
@@ -1954,15 +1954,15 @@ void stationLogoTask(void*) { stationLogo._task(); }
 void StationLogo::_task() {
     uint16_t seenNum = 0, doneNum = 0, quickNum = 0;
     uint32_t seenSince = millis();
-    uint32_t listenKey = 0, listenFrom = 0, listenDone = 0, listenTick = 0; // czas słuchania bieżącej stacji
+    uint32_t listenKey = 0, listenFrom = 0, listenDone = 0, listenTick = 0; // listening time of the current station
     uint32_t seenPl = _plVersion;
     uint32_t promoteAt = 0;
-    uint32_t cleanAt = 0, countAt = 0, nightCheckAt = 0; // ostatnie sprzątanie / liczniki / sprawdzenie pory nocnej
+    uint32_t cleanAt = 0, countAt = 0, nightCheckAt = 0; // last cleanup / counters / night window check
     s_playedAt = millis();
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(1000));
-        if (slHeld()) continue; // wgrywanie programu/plików: żadnej pracy (sieć, RAM i flash są mu potrzebne)
-        if (_icyHomeNew || _icyLogoNew) { // stacja podała stronę albo logo: zapamiętać, a jeśli nie ma logo, spróbować od nowa
+        if (slHeld()) continue; // firmware/file upload: no work at all (it needs the network, RAM and flash)
+        if (_icyHomeNew || _icyLogoNew) { // the station gave a page or a logo: remember it, and if there is no logo, try again
             const bool home = _icyHomeNew;
             _icyHomeNew = _icyLogoNew = false;
             char     nm[BUFLEN];
@@ -1974,7 +1974,7 @@ void StationLogo::_task() {
             }
         }
         _flushIndex(false);
-        if (millis() - listenTick >= 1000) { // czas słuchania: liczy się, gdy stacja z listy gra co najmniej 2 min
+        if (millis() - listenTick >= 1000) { // listening time: counts when a playlist station plays for at least 2 min
             listenTick = millis();
             uint32_t k = 0;
             if (config.getMode() == PM_WEB && !config.isDlnaMode() && player.isRunning()) {
@@ -1994,7 +1994,7 @@ void StationLogo::_task() {
             }
         }
         if (player.isRunning()) s_playedAt = millis();
-        if (millis() - nightCheckAt >= 10000) { // nocne okno zapisów (radio gra bez przerwy)
+        if (millis() - nightCheckAt >= 10000) { // night write window (radio playing non-stop)
             nightCheckAt = millis();
             bool night = false;
             if (slToday()) {
@@ -2005,10 +2005,10 @@ void StationLogo::_task() {
             }
             s_night = night;
         }
-        // czas słuchania na flash (minuty od ostatniego zapisu są w pamięci RTC): po zatrzymaniu radia,
-        // w nocy najwyżej raz (radio gra, licznik zmienia się co chwilę)
+        // listening time to flash (minutes since the last write are in RTC memory): after the radio stops,
+        // at night at most once (radio playing, the counter changes all the time)
         if (_listenDirty && slFlashOk() && (slIdle() || millis() - _listenSavedAt >= 3600000UL)) _saveListen();
-        if (slIdle() && millis() - cleanAt >= SL_IDLE_STEP_MS) { // sprzątanie plików logo, gdy radio nie gra: jeden na 5 s
+        if (slIdle() && millis() - cleanAt >= SL_IDLE_STEP_MS) { // cleanup of logo files when the radio is not playing: one per 5 s
             cleanAt = millis();
             if (_cleanOne()) countAt = 0;
         }
@@ -2016,7 +2016,7 @@ void StationLogo::_task() {
             countAt = millis();
             _countFiles();
         }
-        if (millis() - promoteAt >= SL_IDLE_STEP_MS) { // logo ulubionych z PSRAM na flash, gdy radio nie gra: jedno na 5 s
+        if (millis() - promoteAt >= SL_IDLE_STEP_MS) { // favourite logos from PSRAM to flash when the radio is not playing: one per 5 s
             promoteAt = millis();
             _promoteTop();
         }
@@ -2032,7 +2032,7 @@ void StationLogo::_task() {
             _process(n, f);
             continue;
         }
-        // bieżąca stacja: 5 s -> logo z adresu do PSRAM, 15 s -> szukanie, gdy brak
+        // current station: 5 s -> logo from the URL to PSRAM, 15 s -> search if missing
         if (config.getMode() == PM_WEB && !config.isDlnaMode() && player.isRunning()) {
             uint16_t n = config.lastStation();
             if (n != seenNum) {
@@ -2066,21 +2066,21 @@ void StationLogo::begin() {
     _loadHomes();
     _loadUrls();
     _loadListen();
-    if (slRtcValid() && s_rtc.n) { // minuty sprzed restartu (np. wgranie programu), których nie było jeszcze na flash
+    if (slRtcValid() && s_rtc.n) { // minutes from before the restart (e.g. firmware upload) that were not on flash yet
         for (uint32_t i = 0; i < s_rtc.n; i++) _addListen(s_rtc.e[i].key, s_rtc.e[i].secs, false);
         Serial.printf("[LOGO] czas słuchania z pamięci RTC: %u stacji\n", (unsigned)s_rtc.n);
-        _saveListen(); // jeden zapis przy starcie, zanim radio zacznie grać; czyści RTC
+        _saveListen(); // one write at start, before the radio starts playing; clears RTC
     } else if (!slRtcValid()) {
-        slRtcClear(); // po włączeniu prądu w RTC są przypadkowe dane
+        slRtcClear(); // after power-on the RTC memory holds random data
     }
-    {   // raz przy starcie: które logo mają plik (potem lista w panelu nie sprawdza plików)
+    {   // once at start: which logos have a file (afterwards the panel list does not check files)
         SlLock l(_mtx);
         char   path[32];
         uint16_t dropped = 0;
         for (uint16_t i = 0; i < _count; i++) {
             pathFor(_recs[i].key, path, sizeof(path));
             if (LittleFS.exists(path)) {
-                // (MB) plik innego rozmiaru (np. logo 64 po przejściu na 128): usunąć, radio pobierze logo od nowa
+                // (MB) file of a different size (e.g. a 64 logo after switching to 128): delete it, the radio downloads the logo again
                 File   f = LittleFS.open(path, "r");
                 size_t sz = f ? f.size() : 0;
                 if (f) f.close();
@@ -2097,7 +2097,7 @@ void StationLogo::begin() {
                 _recs[i].flags &= ~SLF_PEND;
             } else {
                 _recs[i].flags &= ~SLF_FILE;
-                if (_recs[i].flags & SLF_PEND) { // logo z panelu nie zdążyło na flash przed restartem: radio poszuka samo
+                if (_recs[i].flags & SLF_PEND) { // a panel logo did not make it to flash before the restart: the radio will search by itself
                     _recs[i].flags &= ~SLF_PEND;
                     if (_recs[i].status == SL_MANUAL) _recs[i].status = SL_NONE;
                 }
@@ -2127,8 +2127,8 @@ void StationLogo::onIcyUrl(const char* url) {
     while (*url == ' ') url++;
     char u[sizeof(_icyHome)];
     if (strncmp(url, "http://", 7) == 0 || strncmp(url, "https://", 8) == 0) strlcpy(u, url, sizeof(u));
-    else if (strchr(url, '.') && !strchr(url, ' ') && !strchr(url, '(')) snprintf(u, sizeof(u), "http://%s", url); // np. "www.radio.fm"
-    else return; // "(NULL)", puste, opis zamiast adresu
+    else if (strchr(url, '.') && !strchr(url, ' ') && !strchr(url, '(')) snprintf(u, sizeof(u), "http://%s", url); // e.g. "www.radio.fm"
+    else return; // "(NULL)", empty, a description instead of a URL
     if (_icyHomeNum == config.lastStation() && strcmp(_icyHome, u) == 0) return;
     _icyHomeNum = 0;
     strlcpy(_icyHome, u, sizeof(_icyHome));
@@ -2155,17 +2155,17 @@ bool StationLogo::removeLogo(uint32_t key) {
     {
         SlLock l(_mtx);
         Rec*   r = _find(key);
-        if (r) r->flags &= ~SLF_PEND; // (MB) usunięte: nie zapisywać później z PSRAM
+        if (r) r->flags &= ~SLF_PEND; // (MB) deleted: do not write it later from PSRAM
     }
-    _set(key, SL_MANUAL, SLS_NONE, SLR_NONE, 0, true); // usunięte ręcznie: radio samo nie pobierze
+    _set(key, SL_MANUAL, SLS_NONE, SLR_NONE, 0, true); // deleted manually: the radio will not download it by itself
     _bumpVer(key);
     _lastChangedKey = key;
     _version++;
     return true;
 }
 
-// (MB) Przed zaplanowanym restartem: logo wgrane z panelu, które czeka w PSRAM, zapisuje na flash
-// (inaczej restart je kasuje i radio pobiera logo z sieci). Dźwięk i tak zaraz się urwie.
+// (MB) Before a planned restart: writes the panel-uploaded logo that waits in PSRAM to flash
+// (otherwise the restart wipes it and the radio downloads a logo from the net). The audio stops soon anyway.
 void StationLogo::flushBeforeRestart() {
     if (!_begun) return;
     uint16_t* img = (uint16_t*)ps_malloc(SLOGO_BYTES);
@@ -2201,7 +2201,7 @@ bool StationLogo::saveManual(uint32_t key, const uint8_t* data, size_t len, bool
     }
     if (!slFsHasRoom(hasFile)) return false;
     if (!force && !slFlashOk()) {
-        // (MB) radio gra: logo od razu w PSRAM (ekran, panel), na flash dopiero gdy radio nie gra (zapis 32 KB szarpał dźwięk)
+        // (MB) radio playing: logo goes to PSRAM right away (screen, panel), to flash only when the radio stops (a 32 KB write made the audio stutter)
         _cachePut(key, (const uint16_t*)data, true);
         {
             SlLock l(_mtx);
@@ -2292,7 +2292,7 @@ static void slJsonStr(Print& out, const char* s) {
     out.print('"');
 }
 
-// Dla panelu: stacja, która gra, i 20 najczęściej słuchanych. Bez czytania flash.
+// For the panel: the playing station and the 20 most listened. No flash reads.
 void StationLogo::writeInfoJson(Print& out) {
     SlLock l(_mtx);
     auto   item = [&](uint16_t n) {
@@ -2313,7 +2313,7 @@ void StationLogo::writeInfoJson(Print& out) {
         const uint16_t n = config.lastStation();
         if (n >= 1 && n <= _plCount) {
             const char* nm = _plData + _plIdx[n - 1];
-            if (strcmp(nm + strlen(nm) + 1, config.station.url) == 0) cur = n; // stacja z listy, nie np. adres wpisany ręcznie
+            if (strcmp(nm + strlen(nm) + 1, config.station.url) == 0) cur = n; // a playlist station, not e.g. a manually entered URL
         }
     }
     if (cur) item(cur);
@@ -2362,18 +2362,18 @@ void stationLogoRegisterWeb(AsyncWebServer& server) {
 
     server.on("/logos/info", HTTP_GET, [](AsyncWebServerRequest* request) {
         if (!slAuth(request)) return;
-        if (slHeld()) { // wgrywanie: panel nie czyta teraz pamięci radia
+        if (slHeld()) { // upload in progress: the panel does not read the radio memory now
             request->send(503, "text/plain", "busy");
             return;
         }
-        // bufor od razu na całą listę: inaczej serwer powiększa go o każdy znak (trwało ponad sekundę)
+        // buffer for the whole list at once: otherwise the server grows it by every character (took over a second)
         AsyncResponseStream* r = request->beginResponseStream("application/json", 8192);
         r->addHeader("Cache-Control", "no-store");
         stationLogo.writeInfoJson(*r);
         request->send(r);
     });
 
-    // Logo jako obrazek BMP (64x64, 16 bit) dla przeglądarki
+    // Logo as a BMP image (16 bit) for the browser
     server.on("/logos/img", HTTP_GET, [](AsyncWebServerRequest* request) {
         if (!slAuth(request)) return;
         if (slHeld()) {
@@ -2389,7 +2389,7 @@ void stationLogoRegisterWeb(AsyncWebServer& server) {
         }
         uint8_t        hdr[66] = {0};
         const uint32_t fsize = sizeof(hdr) + SLOGO_BYTES;
-        uint8_t*       bmp = (uint8_t*)ps_malloc(fsize); // (MB) cały plik w PSRAM, wysyłany kawałkami (bez 32 KB w małej RAM)
+        uint8_t*       bmp = (uint8_t*)ps_malloc(fsize); // (MB) the whole file in PSRAM, sent in chunks (no 32 KB in the small internal RAM)
         if (!bmp) {
             free(px);
             request->send(503, "text/plain", "no memory");
@@ -2407,7 +2407,7 @@ void stationLogoRegisterWeb(AsyncWebServer& server) {
         le32(10, sizeof(hdr));
         le32(14, 40);
         le32(18, SLOGO_W);
-        le32(22, (uint32_t)(-SLOGO_H)); // ujemna wysokość = wiersze od góry
+        le32(22, (uint32_t)(-SLOGO_H)); // negative height = rows from the top
         hdr[26] = 1;
         hdr[28] = 16;
         le32(30, 3); // BI_BITFIELDS
@@ -2422,10 +2422,10 @@ void stationLogoRegisterWeb(AsyncWebServer& server) {
             if (index >= fsize) return 0;
             const size_t n = min(maxLen, (size_t)(fsize - index));
             memcpy(out, bmp + index, n);
-            if (index + n >= fsize) free(bmp); // ostatni kawałek: bufor już niepotrzebny
+            if (index + n >= fsize) free(bmp); // last chunk: the buffer is no longer needed
             return n;
         });
-        r->addHeader("Cache-Control", "max-age=604800"); // adres ma ?v=wersja, po zmianie logo jest inny
+        r->addHeader("Cache-Control", "max-age=604800"); // the URL has ?v=version, it changes when the logo changes
         request->send(r);
     });
 
@@ -2441,7 +2441,7 @@ void stationLogoRegisterWeb(AsyncWebServer& server) {
         }
         String   a = request->getParam("a", true)->value();
         uint16_t n = request->hasParam("n", true) ? request->getParam("n", true)->value().toInt() : 0;
-        if (a == "scan" || a == "rescan") { // przegląd całej listy wyłączony (szarpał dźwięk)
+        if (a == "scan" || a == "rescan") { // scanning the whole list is disabled (made the audio stutter)
             request->send(410, "text/plain", "disabled");
             return;
         } else if (a == "one" && n) {
@@ -2460,7 +2460,7 @@ void stationLogoRegisterWeb(AsyncWebServer& server) {
         request->send(200, "text/plain", "OK");
     });
 
-    // Logo wgrane z przeglądarki: surowe SLOGO_BYTES bajtów RGB565 (przeglądarka sama pomniejsza obrazek do SLOGO_W)
+    // Logo uploaded from the browser: raw SLOGO_BYTES bytes of RGB565 (the browser itself scales the image to SLOGO_W)
     server.on(
         "/logos/upload", HTTP_POST,
         [](AsyncWebServerRequest* request) {

@@ -22,13 +22,13 @@
 #else
 #endif
 
-// (MB) Licznik zadziałań "Stream stall watchdog" (pokazywany na stronie /cpu)
+// (MB) "Stream stall watchdog" trigger counter (shown on the /cpu page)
 volatile uint32_t g_stallRestarts = 0;
 volatile uint32_t g_stallLastUptimeS = 0;
 
-// (MB) Auto strefa czasu
-static int8_t           s_autoTz = -1;               // -1 = jeszcze nie wczytane z NVS
-static volatile int32_t s_tzPending = INT32_MIN;     // nowe przesuniecie (s) z Open-Meteo, do zapisania w timeTask
+// (MB) Auto time zone
+static int8_t           s_autoTz = -1;               // -1 = not read from NVS yet
+static volatile int32_t s_tzPending = INT32_MIN;     // new offset (s) from Open-Meteo, to be saved in timeTask
 bool mbAutoTz() {
     if (s_autoTz < 0) {
         Preferences p;
@@ -45,7 +45,7 @@ void mbSetAutoTz(bool on) {
     p.begin("mb", false);
     p.putBool("autotz", on);
     p.end();
-    if (on) timekeeper.forceWeather = true; // pobierz strefe od razu
+    if (on) timekeeper.forceWeather = true; // fetch the time zone right away
 }
 static void mbApplyPendingTz() {
     const int32_t off = s_tzPending;
@@ -220,8 +220,8 @@ bool TimeKeeper::loop0() { // core0 (display)
         pm.on_ticker();
     }
 #if !RTCSUPPORTED
-    // (MB) Zegar bez RTC: odswiezamy, gdy w zegarze systemowym zmieni sie sekunda
-    // (zamiast "co ok. 1000 ms", co dawalo sumujace sie opoznienie).
+    // (MB) Clock without RTC: refresh when the second changes in the system clock
+    // (instead of "about every 1000 ms", which gave an accumulating delay).
     static time_t _lastSysSec = 0;
     const time_t  sysNow = time(nullptr);
     if (sysNow != _lastSysSec) {
@@ -386,15 +386,15 @@ void TimeKeeper::_upClock() {
         network_set_timeinfo(currentTime);
     }
 #else
-    // (MB) Czas z zegara systemowego (kwarc, synchronizowany przez NTP)
-    // zamiast dodawania +1 s, ktore gubilo sekundy miedzy synchronizacjami.
+    // (MB) Time from the system clock (crystal, synced by NTP)
+    // instead of adding +1 s, which lost seconds between syncs.
     tm     currentTime{};
     time_t now = time(nullptr);
     localtime_r(&now, &currentTime);
     if (currentTime.tm_year > 100) {
         network_set_timeinfo(currentTime);
     } else {
-        // Zegar systemowy jeszcze nieustawiony (brak NTP): stare zachowanie
+        // System clock not set yet (no NTP): old behaviour
         network_get_timeinfo_snapshot(&currentTime);
         if (currentTime.tm_year > 100 || network.status == SDREADY) {
             currentTime.tm_sec++;
@@ -497,7 +497,7 @@ void TimeKeeper::timeTask() {
 }
 void TimeKeeper::weatherTask() {
     forceWeather = false;
-    if (!weatherBuf || (!config.store.showweather && !mbAutoTz())) { return; } // (MB) auto strefa: pobiera tez bez pogody
+    if (!weatherBuf || (!config.store.showweather && !mbAutoTz())) { return; } // (MB) auto time zone: fetches even without weather
     _getWeather();
 }
 
@@ -533,7 +533,7 @@ bool _getWeather() {
                     if (rxBuf) {
                         rxBuf[rxLen] = '\0';
                         open_meteo::Reading w;
-                        { // (MB) auto strefa czasu: utc_offset_seconds (timezone=auto), zapis w timeTask
+                        { // (MB) auto time zone: utc_offset_seconds (timezone=auto), saved in timeTask
                             const char* js = strchr(rxBuf, '{');
                             double      off;
                             if (js && mbAutoTz() && open_meteo::readNumber(js, "utc_offset_seconds", off) && off > -14 * 3600 - 1 && off < 15 * 3600) {
@@ -545,7 +545,7 @@ bool _getWeather() {
                             }
                         }
                         if (!config.store.showweather) {
-                            // tylko strefa czasu: pogody nie pokazujemy
+                            // time zone only: weather is not shown
                         } else if (open_meteo::parse(rxBuf, w)) {
                             const int   descIdx = open_meteo::descIndex(w.code);
                             const char* desc = descIdx >= 0 ? LANG::weatherDesc[descIdx] : "?";
@@ -570,7 +570,7 @@ bool _getWeather() {
 #        endif
 #    endif
 #    ifdef LAYOUT_F
-                            lfWeatherCode = w.code; // (MB) uklad F: ikona pogody
+                            lfWeatherCode = w.code; // (MB) layout F: weather icon
                             lfWeatherDay = w.isDay;
 #    endif
                             display.putRequest(NEWWEATHER);

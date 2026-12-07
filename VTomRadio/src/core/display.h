@@ -92,10 +92,10 @@ class Display {
     void    _station();
     void    _setIpText(); // (MB)
 #    ifdef LAYOUT_F
-    uint8_t _lfInfo = 0xFF;      // (MB) co pokazuje wiersz informacji: 0 pogoda, 1 imieniny, 2 data (0xFF = jeszcze nic)
+    uint8_t _lfInfo = 0xFF;      // (MB) what the info row shows: 0 weather, 1 namedays, 2 date (0xFF = nothing yet)
     ScrollWidget* _lfDate = nullptr; // (MB) data w wierszu informacji
     bool    _lfVolShown = false; // (MB) glosnosc narysowana w miejscu zegara
-    ScrollWidget* _lfDlg = nullptr; // (MB) napis ekranu dialogu (wpisywanie numeru): cala szerokosc, kolor numeru
+    ScrollWidget* _lfDlg = nullptr; // (MB) dialog screen text (number entry): full width, number color
     void    _lfInfoRow(bool force);
     void    _lfWeatherIcon();
     void    _lfVolDraw();
@@ -112,17 +112,17 @@ class Display {
     void    _refreshThemeColors();
     void    _bufWarning();  // (MB) sygnalizator niskiego bufora audio
     BufWarnWidget* _bufwarn = nullptr;  // (MB)
-    // (MB) ekran aktualizacji z paskiem postępu
+    // (MB) update screen with a progress bar
     Page*          _updPage = nullptr;
     textBoxWidget *_updTitle = nullptr, *_updWhat = nullptr, *_updPct = nullptr, *_updWarn = nullptr;
     SliderWidget*  _updBar = nullptr;
     uint8_t        _updTarget = UPD_FIRMWARE;
-    volatile int   _updPctShared = -1; // (MB) najnowszy postęp z zadania wysyłki; odczytywany w loop(), bez kolejki
+    volatile int   _updPctShared = -1; // (MB) latest progress from the upload task; read in loop(), no queue
     int            _updPctDrawn = -1;
     void           _updScreen();
     void           _updProgress(int pct);
     void           _updStatus(int status);
-    void           _crtOff();  // (MB) animacja gaśnięcia kineskopu przy usypianiu
+    void           _crtOff();  // (MB) CRT switch-off animation when going to sleep
 };
 
 #else

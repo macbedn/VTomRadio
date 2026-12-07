@@ -1,7 +1,7 @@
 #include "Arduino.h"
 #include "../displays/widgets/layoutF.h"
 #ifdef LAYOUT_F
-#    define LF_WEATHER_OFF (_lfInfo != 0) // (MB) uklad F: pogoda, imieniny i data dziela jeden wiersz
+#    define LF_WEATHER_OFF (_lfInfo != 0) // (MB) layout F: weather, namedays and date share one row
 #else
 #    define LF_WEATHER_OFF false
 #endif
@@ -60,7 +60,7 @@ Display display;
 #endif
 
 QueueHandle_t displayQueue;
-extern volatile int g_benchSteps;  // (MB) test płynności listy, definicja niżej
+extern volatile int g_benchSteps;  // (MB) list smoothness test, defined below
 
 static void purgeQueuedRequestType(displayRequestType_e type) {
     if (displayQueue == NULL) { return; }
@@ -131,7 +131,7 @@ void returnPlayer() {
 }
 
 #    if defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
-static StationLogoWidget* s_logowidget = nullptr; // (MB) logo stacji
+static StationLogoWidget* s_logowidget = nullptr; // (MB) station logo
 #    endif
 
 Display::~Display() {
@@ -191,11 +191,11 @@ void Display::_bootScreen() {
     _boot = new Page();
     _boot->addWidget(new ProgressWidget(bootWdtConf, bootPrgConf, 0xFFFF, 0));
     _bootstring = (textBoxWidget*)&_boot->addWidget(
-        new textBoxWidget(bootstrConf, 50, true, 0xFFFF, 0, 0)); // (MB) bez ramki: kolor ramki = czarne tło
+        new textBoxWidget(bootstrConf, 50, true, 0xFFFF, 0, 0)); // (MB) no frame: frame color = black background
     _pager->addPage(_boot);
     _pager->setPage(_boot, true);
     dsp.drawLogo(bootLogoTop);
-    // (MB) Wersja programu małym szarym napisem w prawym dolnym rogu ekranu startowego.
+    // (MB) Firmware version in small grey text in the bottom right corner of the boot screen.
     dsp.setFont(&fonts::Font2);
     dsp.setTextSize(1);
     dsp.setTextColor(0x8410, 0x0000);
@@ -208,7 +208,7 @@ void Display::_bootScreen() {
 
 void Display::_buildPager() {
 #    ifdef LAYOUT_F
-    _meta->init(" ", metaConf, lfColors.vu, config.theme.background); // (MB) nazwa stacji w kolorze z logo; przy przewijaniu same spacje zamiast " * "
+    _meta->init(" ", metaConf, lfColors.vu, config.theme.background); // (MB) station name in the logo color; when scrolling, plain spaces instead of " * "
 #    else
     _meta->init("*", metaConf, config.theme.meta, config.theme.metabg);
 #    endif
@@ -224,7 +224,7 @@ void Display::_buildPager() {
 
     _plbackground = new FillWidget(playlBGConf, config.theme.plcurrentfill);
 
-#    ifndef LAYOUT_F // (MB) uklad F: bez paska pod nazwa stacji
+#    ifndef LAYOUT_F // (MB) layout F: no line under the station name
 #    if DSP_INVERT_TITLE || defined(DSP_OLED)
     _metabackground = new FillWidget(metaBGConf, config.theme.metafill);
 #    else
@@ -268,7 +268,7 @@ void Display::_buildPager() {
 
     _chbox = new textBoxWidget(chBoxConf, 12, false, config.theme.ch, config.theme.ch_bg, config.theme.ch_border);
 #    ifdef LAYOUT_F
-    if (_chbox) { pages[PG_PLAYER]->addWidget(_chbox); } // (MB) uklad F: numer obecnej stacji tylko na ekranie glownym
+    if (_chbox) { pages[PG_PLAYER]->addWidget(_chbox); } // (MB) layout F: current station number only on the main screen
 #    else
     if (_chbox) { _footer->addWidget(_chbox); }
 #    endif
@@ -284,7 +284,7 @@ void Display::_buildPager() {
     if (_weather) { pages[PG_PLAYER]->addWidget(_weather); }
 
 #    if defined(LAYOUT_F) && defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
-    s_logowidget = new StationLogoWidget(stationLogoConf); // (MB) uklad F: najpierw lewy pas z logo, potem to, co na nim lezy
+    s_logowidget = new StationLogoWidget(stationLogoConf); // (MB) layout F: first the left strip with the logo, then what lies on top of it
     pages[PG_PLAYER]->addWidget(s_logowidget);
 #    endif
     _bitratewidget = new BitrateWidget(bitrateConf, config.theme.bitrate, config.theme.background);
@@ -292,7 +292,7 @@ void Display::_buildPager() {
     pages[PG_PLAYER]->addWidget(_bitratewidget);
 
 #    if !defined(LAYOUT_F) && defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
-    s_logowidget = new StationLogoWidget(stationLogoConf); // (MB) logo stacji obok kodeka
+    s_logowidget = new StationLogoWidget(stationLogoConf); // (MB) station logo next to the codec
     pages[PG_PLAYER]->addWidget(s_logowidget);
 #    endif
 
@@ -318,7 +318,7 @@ void Display::_buildPager() {
     pages[PG_PLAYER]->addPage(_footer);
     if (_metabackground) { pages[PG_DIALOG]->addWidget(_metabackground); }
 #    ifdef LAYOUT_F
-    _lfDlg = new ScrollWidget("*", lfDlgConf, config.theme.digit, config.theme.background); // (MB) zamiast nazwy obecnej stacji
+    _lfDlg = new ScrollWidget("*", lfDlgConf, config.theme.digit, config.theme.background); // (MB) instead of the current station name
     pages[PG_DIALOG]->addWidget(_lfDlg);
 #    else
     pages[PG_DIALOG]->addWidget(_meta);
@@ -402,7 +402,7 @@ void Display::_start() {
 } // _start vége
 
 #    ifdef LAYOUT_F
-// (MB) Uklad F: jeden wiersz na pogode, imieniny i date. Kolejno co LF_INFO_MS to, co wlaczone (data zawsze).
+// (MB) Layout F: one row for weather, namedays and date. Whatever is enabled rotates every LF_INFO_MS (date always).
 void Display::_lfInfoRow(bool force) {
     static uint32_t lastSwap = 0, lastDate = 0;
     const bool      w = config.store.showweather;
@@ -431,7 +431,7 @@ void Display::_lfInfoRow(bool force) {
         return;
     }
     _lfInfo = want;
-    // najpierw chowamy pozostale (czyszcza swoje pole), potem pokazujemy wybrane
+    // first hide the others (they clear their area), then show the chosen one
     if (want != 0) {
         if (_weather) _weather->lock(true);
         dsp.fillRect(LF_WICON_X, LF_INFO_TOP, LF_WICON_W, LF_WICON_H, config.theme.background);
@@ -458,7 +458,7 @@ void Display::_lfWeatherIcon() {
     lfDrawWeatherIcon(LF_WICON_X, LF_INFO_TOP, config.theme.background);
 }
 
-// (MB) Uklad F: glosnosc w miejscu zegara: duza liczba czcionka zegara i pasek segmentow w kolorze zegara.
+// (MB) Layout F: volume in place of the clock: large number in the clock font and a segment bar in the clock color.
 void Display::_lfVolDraw() {
     static LGFX_Sprite* spr = nullptr;
     if (!spr) {
@@ -478,8 +478,8 @@ void Display::_lfVolDraw() {
     snprintf(t, sizeof(t), "%u", vol);
     if (font_vlw_clock) spr->loadFont((const uint8_t*)font_vlw_clock);
     else spr->setTextSize(4);
-    const uint16_t fg = config.theme.clock; // (MB) kolor zegara, niezaleznie od logo stacji
-    // zgaszone kreski: kolor zegara przyciemniony do ok. 25% w strone tla
+    const uint16_t fg = config.theme.clock; // (MB) clock color, independent of the station logo
+    // dimmed segments: clock color darkened to about 25% towards the background
     auto mix = [](uint16_t a, uint16_t b, int pa) -> uint16_t {
         const int r = (((a >> 11) & 31) * pa + ((b >> 11) & 31) * (100 - pa)) / 100;
         const int g = (((a >> 5) & 63) * pa + ((b >> 5) & 63) * (100 - pa)) / 100;
@@ -489,10 +489,10 @@ void Display::_lfVolDraw() {
     const uint16_t dim = mix(fg, bg, 25);
     spr->setTextColor(fg, bg);
     spr->setTextDatum(lgfx::top_right);
-    const int nx = LF_COLW - spr->textWidth("88") - 14; // lewa krawedz liczby (stala, zeby pasek nie skakal)
+    const int nx = LF_COLW - spr->textWidth("88") - 14; // left edge of the number (fixed, so the bar does not jump)
     spr->drawString(t, LF_COLW, LF_VOL_NUM_Y);
     spr->unloadFont();
-    // podpis i pasek segmentow (0..21 jak w odtwarzaczu)
+    // label and segment bar (0..21 as in the player)
     if (font_vlw_16) spr->loadFont(font_vlw_16);
     spr->setTextDatum(lgfx::top_left);
     spr->setTextColor(config.theme.title2, bg);
@@ -566,13 +566,13 @@ void Display::_swichMode(displayMode_e newmode) {
     _mode = newmode;
     dsp.setScrollId(NULL);
 #    ifdef LAYOUT_F
-    const bool lfVolWas = _lfVolShown; // (MB) glosnosc byla w miejscu zegara (a nie na osobnym ekranie)
+    const bool lfVolWas = _lfVolShown; // (MB) volume was shown in place of the clock (not on a separate screen)
     _lfVolShown = false;
 #    endif
     if (newmode == PLAYER) {
 #    ifdef LAYOUT_F
         if (prevMode == VOL && lfVolWas) {
-            // (MB) uklad F: po glosnosci wraca tylko zegar, reszta ekranu nie byla ruszana
+            // (MB) layout F: after the volume only the clock comes back, the rest of the screen was not touched
             dsp.fillRect(LF_COL, LF_VOL_TOP, LF_COLW, LF_VOL_H, config.theme.background);
             _clock->lfRedraw();
             numOfNextStation = 0;
@@ -618,7 +618,7 @@ void Display::_swichMode(displayMode_e newmode) {
     }
 
 #    ifdef LAYOUT_F
-    if (newmode == VOL && prevMode == PLAYER) { // (MB) uklad F: glosnosc w miejscu zegara, bez zmiany ekranu
+    if (newmode == VOL && prevMode == PLAYER) { // (MB) layout F: volume in place of the clock, no screen change
         _lfVolShown = true;
         _lfVolDraw();
     } else
@@ -633,15 +633,15 @@ void Display::_swichMode(displayMode_e newmode) {
     }
     if (newmode == NUMBERS) { _showDialog(""); }
 #    ifdef UPD_SCREEN
-    if (newmode == UPDATING) { _updScreen(); } // (MB) ekran aktualizacji z paskiem postępu
+    if (newmode == UPDATING) { _updScreen(); } // (MB) update screen with a progress bar
 #    else
     if (newmode == UPDATING) { _showDialog(LANG::const_DlgUpdate); }
 #    endif
     if (newmode == SLEEPING) {
-        _showDialog(LANG::const_DlgSleep); // (MB) napis z pliku języka zamiast "SLEEPING"
-        // (MB) Ściszanie: w czasie napisu (2 s) muzyka płynnie cichnie do zera, animacja idzie w ciszy.
-        // Zmienia tylko bieżącą głośność odtwarzacza, nie zapisaną (config.store.volume),
-        // więc po wybudzeniu (pełny restart) radio gra tak głośno jak przedtem.
+        _showDialog(LANG::const_DlgSleep); // (MB) text from the language file instead of "SLEEPING"
+        // (MB) Fade out: during the message (2 s) the music smoothly fades to zero, the animation runs in silence.
+        // Only changes the player's current volume, not the saved one (config.store.volume),
+        // so after wake-up (full restart) the radio plays as loud as before.
         {
             const uint32_t fadeMs = 2000;
             const uint8_t  startVol = player.getVolume();
@@ -655,7 +655,7 @@ void Display::_swichMode(displayMode_e newmode) {
             player.setVolume(0);
         }
 #    ifdef SLEEP_CRT_ANIM
-        _crtOff(); // (MB) gaśnięcie jak w kineskopie, kończy się czarnym ekranem
+        _crtOff(); // (MB) CRT-style switch-off, ends with a black screen
 #    else
         dsp.clearDsp();
 #    endif
@@ -785,7 +785,7 @@ void Display::_drawNextStationNum(uint16_t num) {
 
 void Display::putRequest(displayRequestType_e type, int payload) {
     if (displayQueue == NULL) { return; }
-    if (type == UPDPROGRESS) { // (MB) z pominięciem kolejki: liczy się tylko najnowsza wartość, a pełna kolejka nie może blokować wysyłki
+    if (type == UPDPROGRESS) { // (MB) bypassing the queue: only the latest value matters, and a full queue must not block the upload
         _updPctShared = payload;
         return;
     }
@@ -847,7 +847,7 @@ void Display::invalidateThemeWidgets() {
 
 void Display::loop() {
 #    ifdef LAYOUT_F
-    // (MB) uklad F: nowy kolor pasa (inne logo) = nazwa stacji i plakietka numeru w nowym kolorze
+    // (MB) layout F: new strip color (different logo) = station name and number badge in the new color
     {
         static uint32_t lfSeen = 0;
         if (_playerWidgetsReady && _mode == PLAYER && lfSeen != lfVersion) {
@@ -868,7 +868,7 @@ void Display::loop() {
         return;
     }
 #    if LVGL_UI_AVAILABLE
-    // (MB) Test płynności listy ze strony /cpu?bench=N: otwiera listę, przewija N pozycji co 100 ms, zamyka.
+    // (MB) List smoothness test from /cpu?bench=N: opens the list, scrolls N items every 100 ms, closes it.
     {
         static uint32_t benchLast = 0;
         if (g_benchSteps > 0 && millis() - benchLast >= 100) {
@@ -901,7 +901,7 @@ void Display::loop() {
 #    endif
     _pager->loop();
 #    ifdef UPD_SCREEN
-    if (_mode == UPDATING && _updPage) { // (MB) postęp z zadania wysyłki, odczytywany tutaj zamiast przez kolejkę
+    if (_mode == UPDATING && _updPage) { // (MB) progress from the upload task, read here instead of through the queue
         const int pct = _updPctShared;
         if (pct >= 0 && pct != _updPctDrawn) {
             _updPctDrawn = pct;
@@ -1013,15 +1013,15 @@ void Display::loop() {
                             _namedaywidget->clearNameday();
                         }
 #    if defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
-                        if (s_logowidget) s_logowidget->syncNameday(true); // (MB) imieniny: logo znika przed szerokim kodekiem
+                        if (s_logowidget) s_logowidget->syncNameday(true); // (MB) namedays: the logo disappears before the wide codec
 #    endif
                         if (_bitratewidget) _bitratewidget->refresh();
 #    if defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
-                        if (s_logowidget) s_logowidget->syncNameday(false); // (MB) bez imienin: logo wraca
+                        if (s_logowidget) s_logowidget->syncNameday(false); // (MB) namedays off: the logo comes back
 #    endif
                         if (_namedaywidget && config.store.nameday) _namedaywidget->draw(true);
 #    ifdef LAYOUT_F
-                        _lfInfoRow(true); // (MB) imieniny albo pogoda w tym samym wierszu
+                        _lfInfoRow(true); // (MB) namedays or weather in the same row
 #    endif
                     }
                     break;
@@ -1067,7 +1067,7 @@ void Display::loop() {
 
                 case INVALIDATETHEMEWIDGETS: invalidateThemeWidgets(); break;
 
-                // (MB) ekran aktualizacji
+                // (MB) update screen
                 case UPDPROGRESS: _updProgress(request.payload); break;
                 case UPDSTATUS: _updStatus(request.payload); break;
 
@@ -1157,14 +1157,14 @@ void Display::moveInputSelect(int delta) {
     timekeeper.waitAndReturnPlayer(config.store.stationsListReturnTime);
 }
 
-// (MB) "!" w białym kwadracie przy spadku bufora audio (jak w radiu SSD1305).
-// Progi liczone w SEKUNDACH dźwięku (z bitrate stacji), a nie w procentach bufora: ten sam rozmiar
-// bufora to 19 s dla stacji 64k, a tylko 1 s dla FLAC. Dolna granica w bajtach, bo dekoder MP3
-// milknie, gdy w buforze jest mniej niż ok. 18 KB.
-//   - "!" zapala się, gdy zostaje mniej niż BUFWARN_ON_MS dźwięku (albo mniej niż BUFWARN_MIN_BYTES),
-//   - gaśnie, gdy zapas wróci powyżej BUFWARN_OFF_MS (i powyżej 2 x BUFWARN_MIN_BYTES),
-//   - działa dopiero, gdy bufor po włączeniu stacji raz osiągnie poziom gaszenia (bez migania przy starcie),
-//   - stan kasuje się tylko przy zmianie stacji, nie przy ponownym łączeniu tej samej stacji.
+// (MB) "!" in a white square when the audio buffer drops (as in the SSD1305 radio).
+// Thresholds in SECONDS of audio (from the station bitrate), not in percent of the buffer: the same buffer
+// size is 19 s for a 64k station but only 1 s for FLAC. Lower limit in bytes, because the MP3 decoder
+// goes silent when the buffer holds less than about 18 KB.
+// - "!" lights up when less than BUFWARN_ON_MS of audio is left (or less than BUFWARN_MIN_BYTES),
+// - goes off when the reserve is back above BUFWARN_OFF_MS (and above 2 x BUFWARN_MIN_BYTES),
+// - only works after the buffer has once reached the off level after the station starts (no blinking at start),
+// - the state is reset only on a station change, not when the same station reconnects.
 #    ifndef BUFWARN_ON_MS
 #        define BUFWARN_ON_MS 750
 #    endif
@@ -1174,24 +1174,24 @@ void Display::moveInputSelect(int delta) {
 #    ifndef BUFWARN_MIN_BYTES
 #        define BUFWARN_MIN_BYTES 24000
 #    endif
-volatile int g_benchSteps = 0;  // (MB) test płynności listy (strona /cpu?bench=N)
-bool g_bufWarnShown = false; // (MB) stan "!" do podgladu na stronie /cpu
+volatile int g_benchSteps = 0;  // (MB) list smoothness test (page /cpu?bench=N)
+bool g_bufWarnShown = false; // (MB) "!" state for the /cpu page
 void Display::_bufWarning() {
     if (!_bufwarn) { return; }
     static bool     armed = false, shown = false;
     static uint16_t station = 0;
 
-    if (config.lastStation() != station) { // inna stacja: zaczynamy od nowa
+    if (config.lastStation() != station) { // another station: start over
         station = config.lastStation();
         armed = shown = false;
     }
     if (!player.isRunning()) {
-        // zatrzymane albo ponowne łączenie: nic nie pokazujemy, ale pamiętamy "uzbrojenie" tej stacji
+        // stopped or reconnecting: show nothing, but remember that this station was "armed"
         _bufwarn->setShown(false);
         return;
     }
     const uint32_t kbps = config.station.bitrate;
-    if (kbps == 0) { // bitrate jeszcze nieznany: zostawiamy stan bez zmian
+    if (kbps == 0) { // bitrate not known yet: keep the state unchanged
         _bufwarn->setShown(shown);
         return;
     }
@@ -1210,20 +1210,20 @@ void Display::_bufWarning() {
     _bufwarn->setShown(shown);
 }
 
-/* (MB) Ekran aktualizacji: napis, co jest wgrywane, pasek postępu, procenty i ostrzeżenie.
-   Bez dolnego paska (głośność, numer kanału), bo w trakcie aktualizacji radio nie gra. */
-// (MB) Animacja gaśnięcia jak w starym telewizorze kineskopowym (ok. 0,8 s):
-// 1) obraz zwęża się do pasa w środku ekranu, 2) pas robi się biały i cienki,
-// 3) kreska kurczy się do punktu, 4) punkt powoli gaśnie.
+/* (MB) Update screen: what is being uploaded, progress bar, percent and a warning.
+   No bottom bar (volume, channel number), because the radio does not play during the update. */
+// (MB) CRT TV style switch-off animation (about 0.8 s):
+// 1) the picture narrows to a band in the middle of the screen, 2) the band turns white and thin,
+// 3) the line shrinks to a dot, 4) the dot slowly fades.
 void Display::_crtOff() {
 #    ifdef SLEEP_CRT_ANIM
     const int16_t  W = dsp.width(), H = dsp.height();
     const int16_t  cx = W / 2, cy = H / 2;
     const uint16_t BLACK = 0x0000, WHITE = 0xFFFF;
 
-    // 1) czarne pasy z góry i z dołu, coraz szybciej (widoczny pas: od H do 24 px)
+    // 1) black bands from top and bottom, faster and faster (visible band: from H down to 24 px)
     const uint8_t S1 = 12;
-    int16_t       top = 0; // dotąd zaczernione od góry (i tyle samo od dołu)
+    int16_t       top = 0; // blackened so far from the top (and the same from the bottom)
     for (uint8_t s = 1; s <= S1; s++) {
         const float   t = (float)s / S1;
         const int16_t h = H - (int16_t)((H - 24) * t * t);
@@ -1234,7 +1234,7 @@ void Display::_crtOff() {
         delay(15);
     }
 
-    // 2) pas rozbłyska na biało i zwęża się do kreski 4 px
+    // 2) the band flashes white and narrows to a 4 px line
     const int16_t bands[] = {24, 14, 8, 4};
     for (uint8_t i = 0; i < sizeof(bands) / sizeof(bands[0]); i++) {
         dsp.fillRect(0, top, W, H - 2 * top, BLACK);
@@ -1244,7 +1244,7 @@ void Display::_crtOff() {
     }
     const int16_t lineY = top, lineH = H - 2 * top;
 
-    // 3) kreska kurczy się do środka, coraz szybciej
+    // 3) the line shrinks to the center, faster and faster
     const uint8_t S3 = 14;
     int16_t       left = 0;
     for (uint8_t s = 1; s <= S3; s++) {
@@ -1257,7 +1257,7 @@ void Display::_crtOff() {
     }
     dsp.fillRect(0, lineY, W, lineH, BLACK);
 
-    // 4) jasny punkt w środku powoli gaśnie i maleje
+    // 4) the bright dot in the center slowly fades and shrinks
     const uint8_t S4 = 10;
     for (uint8_t s = 0; s < S4; s++) {
         const uint8_t v = 255 - s * 255 / S4;
@@ -1288,13 +1288,13 @@ void Display::_updScreen() {
         _updPage->addWidget(_updWarn);
         _pager->addPage(_updPage);
     }
-    // teksty ustawiane przed pokazaniem strony (widżety nieaktywne nic nie rysują)
+    // texts set before the page is shown (inactive widgets draw nothing)
     _updTitle->setText(LANG::const_UpdTitle);
     _updWhat->setText(_updTarget == UPD_FILESYSTEM ? LANG::const_UpdFilesystem : LANG::const_UpdFirmware);
     _updPct->setText("0%");
     _updWarn->setText(LANG::const_UpdWarn);
     _updBar->setValue(0);
-    _updBar->setColors(config.theme.digit, bg); // zeruje pamięć paska, żeby rysował się od zera
+    _updBar->setColors(config.theme.digit, bg); // resets the bar memory so it draws from zero
     _updPctShared = _updPctDrawn = -1;
     _pager->setPage(_updPage);
 #    endif
@@ -1313,7 +1313,7 @@ void Display::_updStatus(int status) {
 #    ifdef UPD_SCREEN
     if (status == UPD_FIRMWARE || status == UPD_FILESYSTEM) {
         _updTarget = status;
-        // kolejna próba po błędzie: radio jest już w trybie aktualizacji, więc rysujemy ekran od nowa
+        // another attempt after an error: the radio is already in update mode, so redraw the screen
         if (_mode == UPDATING && _updPage) { _updScreen(); }
         return;
     }
@@ -1348,7 +1348,7 @@ void Display::_setRSSI(int rssi) {
     _rssi->setText(rssiG);
 }
 
-// (MB) Pole IP: sam adres (w ukladzie F na zmiane z nazwa sieci co 5 s).
+// (MB) IP field: the address only (in layout F alternating with the network name every 5 s).
 void Display::_setIpText() {
 #    ifndef HIDE_IP
     if (!_ipbox) return;
@@ -1371,7 +1371,7 @@ void Display::_channel() {
     if (!_chbox) { return; }
     if (config.getMode() == PM_BLUETOOTH) {
 #    ifdef LAYOUT_F
-        _chbox->setText("BT"); // (MB) uklad F: waska plakietka, zrodlo pokazuje plakietka nad kodekiem
+        _chbox->setText("BT"); // (MB) layout F: narrow badge, the source is shown by the badge above the codec
 #    else
         _chbox->setText("BT-Input");
 #    endif
@@ -1383,7 +1383,7 @@ void Display::_channel() {
 #    endif
     } else {
 #    ifdef LAYOUT_F
-        _chbox->setText(config.lastStation(), "%d"); // (MB) uklad F: sam numer na plakietce przed nazwa
+        _chbox->setText(config.lastStation(), "%d"); // (MB) layout F: just the number on the badge before the name
 #    else
         _chbox->setText(config.lastStation(), config.isDlnaMode() ? "DLNA:%d" : "WEB:%d");
 #    endif

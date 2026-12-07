@@ -1,4 +1,4 @@
-// (MB) UKLAD F: kolory lewego pasa z logo stacji. Opis w layoutF.h.
+// (MB) LAYOUT F: left strip colors from the station logo. Description in layoutF.h.
 #include "layoutF.h"
 
 #ifdef LAYOUT_F
@@ -54,13 +54,13 @@ static bool lfSet(const LayoutFColors& c) {
 }
 
 bool lfColorsDefault() {
-    // grafit + bursztyn (jak w makiecie dla logo bez koloru)
+    // graphite + amber (as in the mockup for a logo without color)
     return lfSet({lfRgb(0.063f, 0.067f, 0.075f), lfRgb(0.165f, 0.125f, 0.070f), lfRgb(0.949f, 0.647f, 0.255f), lfRgb(0.788f, 0.780f, 0.753f)});
 }
 
 bool lfColorsFromLogo(const uint16_t* px, int w, int h) {
     if (!px || w <= 0 || h <= 0) return lfColorsDefault();
-    // 24 przedzialy odcienia; liczy sie tylko piksel nasycony (pomija biale, czarne i szare tlo logo)
+    // 24 hue bins; only saturated pixels count (skips white, black and grey logo backgrounds)
     float sumW[24] = {0}, sumR[24] = {0}, sumG[24] = {0}, sumB[24] = {0};
     int   cnt[24] = {0};
     int   total = 0;
@@ -84,14 +84,14 @@ bool lfColorsFromLogo(const uint16_t* px, int w, int h) {
     if (total == 0 || cnt[best] * 20 < total) return lfColorsDefault(); // mniej niz 5% kolorowych pikseli
     float hh, l, s;
     lfToHls(sumR[best] / sumW[best], sumG[best] / sumW[best], sumB[best] / sumW[best], hh, l, s);
-    if (hh > 0.11f && hh < 0.19f) hh = 0.095f; // zolty po przyciemnieniu robi sie oliwkowy: przesuniecie do bursztynu
-    // ekran radia pokazuje ciemne odcienie duzo jasniej niz monitor: pas prawie czarny, zgaszone segmenty VU jak przygaszone diody
+    if (hh > 0.11f && hh < 0.19f) hh = 0.095f; // yellow turns olive when darkened: shift to amber
+    // the radio screen shows dark shades much brighter than a monitor: strip almost black, dimmed VU segments like dimmed LEDs
     return lfSet({lfHls(hh, 0.065f, fminf(s, 0.55f)), lfHls(hh, 0.15f, fminf(s, 0.5f)), lfHls(hh, 0.70f, fminf(s, 0.8f)),
                   lfHls(hh, 0.84f, fminf(s, 0.4f))});
 }
 
-// ---------------- ikona pogody ----------------
-// Proste ksztalty (kola, prostokaty, linie) w malym sprite: rysowane tylko przy nowej pogodzie albo zmianie wiersza.
+// ---------------- weather icon ----------------
+// Simple shapes (circles, rectangles, lines) in a small sprite: drawn only on new weather or a row change.
 static void lfCloud(LGFX_Sprite& s, int x, int y, uint16_t c) { // chmura ok. 22 x 12, (x, y) = lewy gorny rog
     s.fillCircle(x + 6, y + 7, 5, c);
     s.fillCircle(x + 12, y + 5, 6, c);
@@ -128,7 +128,7 @@ void lfDrawWeatherIcon(int x, int y, uint16_t bg) {
         else lfMoon(s, cx, cy, r, moonC, bg);
     };
     if (code < 0) {
-        // brak danych: puste pole
+        // no data: empty field
     } else if (code == 0) {
         sky(15, 12, 6);
     } else if (code == 1 || code == 2) {

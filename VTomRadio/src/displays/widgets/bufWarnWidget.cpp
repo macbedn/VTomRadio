@@ -1,4 +1,4 @@
-// (MB) Sygnalizator niskiego bufora audio: biały kwadrat z czarnym "!".
+// (MB) Low audio buffer indicator: white square with a black "!".
 #include "../../core/options.h"
 #if DSP_MODEL != DSP_DUMMY
 #    include "bufWarnWidget.h"
@@ -27,9 +27,9 @@ void BufWarnWidget::_draw() {
     }
     const int32_t x = _config.left, y = _config.top, s = _size;
     _dsp->fillRect(x, y, s, s, TFT_WHITE);
-    const int32_t ew = max<int32_t>(2, s / 6);  // szerokość "!" (3 px przy 18)
+    const int32_t ew = max<int32_t>(2, s / 6);  // width of "!" (3 px at 18)
     const int32_t ex = x + (s - ew) / 2;
-    const int32_t pad = s / 6;                  // margines góra/dół (3 px przy 18)
+    const int32_t pad = s / 6;                  // top/bottom margin (3 px at 18)
     const int32_t dotTop = y + s - pad - ew;
     _dsp->fillRect(ex, y + pad, ew, dotTop - (ew - 1) - (y + pad), TFT_BLACK);  // kreska
     _dsp->fillRect(ex, dotTop, ew, ew, TFT_BLACK);                              // kropka

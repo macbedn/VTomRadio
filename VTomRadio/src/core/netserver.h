@@ -8,7 +8,7 @@ const char emptyfs_html[] PROGMEM = R"(
 <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=0.25"><meta charset="UTF-8">
 <title>VTom Radio - WEB Board Uploader</title><link rel="stylesheet" href="/theme.css" type="text/css" />
 <style>
-/* (MB) kolory z motywu panelu (theme.css); gdy motywu brak (pusty system plikow) - kolory autora */
+/* (MB) colors from the panel theme (theme.css); without a theme (empty file system) - the author's colors */
 html, body { margin: 0; padding: 0; height: 100%; }
 body{background:var(--main-bg-color,#000);color:var(--main-text-color,#ccc);font-size:20px;display:flex;flex-direction:column;font-family:"Roboto","Helvetica Neue",Arial,sans-serif;font-weight:400;}
 h2{text-transform:uppercase;font-weight:bold;font-size:26px;color:var(--accent-color,#4b95d6);margin:10px 0 0 0;}

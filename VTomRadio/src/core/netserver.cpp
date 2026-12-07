@@ -17,7 +17,7 @@
 #include "timekeeper.h"
 #include "fs_api_http.h"
 #include "cpustats.h" // (MB) strona /cpu
-#include "stationlogo.h" // (MB) logo stacji, strona /logos.html
+#include "stationlogo.h" // (MB) station logo, page /logos.html
 #include "../displays/widgets/widgetsconfig.h"
 
 #ifdef USE_DLNA  //DLNA mod
@@ -432,7 +432,7 @@ bool NetServer::begin(bool quiet) {
   cpustats_register(webserver); // (MB) pomiar obciazenia rdzeni
 #endif
 #ifdef STATION_LOGO
-  stationLogoRegisterWeb(webserver); // (MB) logo stacji: zadanie w tle + strona /logos.html
+  stationLogoRegisterWeb(webserver); // (MB) station logo: background task + page /logos.html
 #endif
   webserver.onNotFound(handleNotFound);
   webserver.onFileUpload(handleUpload);
@@ -797,7 +797,7 @@ bool NetServer::begin(bool quiet) {
   webserver.on("/theme.css", HTTP_GET, [sendWebFile](AsyncWebServerRequest *request) {
     sendWebFile(request, "/www/theme.css", "/www/theme.css.gz", "text/css");
   });
-  // (MB) Moje logo: gdy w /www jest logo_mb.svg(.gz), panel dostaje je zamiast logo autora (logo.svg zostaje bez zmian).
+  // (MB) My logo: if /www has logo_mb.svg(.gz), the panel gets it instead of the author's logo (logo.svg stays unchanged).
   webserver.on("/logo.svg", HTTP_GET, [sendWebFile](AsyncWebServerRequest *request) {
     if (LittleFS.exists("/www/logo_mb.svg") || LittleFS.exists("/www/logo_mb.svg.gz")) {
       sendWebFile(request, "/www/logo_mb.svg", "/www/logo_mb.svg.gz", "image/svg+xml");
@@ -1565,7 +1565,7 @@ void NetServer::loop() {
   if (shouldReboot) {
     Serial.println("Rebooting...");
 #ifdef STATION_LOGO
-    stationLogo.flushBeforeRestart(); // (MB) logo z panelu nie moze przepasc
+    stationLogo.flushBeforeRestart(); // (MB) a logo uploaded from the panel must not be lost
 #endif
     delay(100);
     ESP.restart();
@@ -1984,7 +1984,7 @@ void NetServer::resetQueue() {
 
 void handleUpload(AsyncWebServerRequest *request, String filename, size_t index, uint8_t *data, size_t len, bool final) {
 #ifdef STATION_LOGO
-  stationLogo.holdOff();  // (MB) wgrywanie programu/plików: logo stacji odpoczywa (RAM, Wi-Fi, flash)
+  stationLogo.holdOff();  // (MB) firmware/file upload: the station logo task pauses (RAM, Wi-Fi, flash)
 #endif
   if (fs_api_http::handle_manager_upload_chunk(request, filename, index, data, len, final)) {
     return;

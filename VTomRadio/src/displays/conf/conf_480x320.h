@@ -16,23 +16,23 @@
 #else
   #define TITLE_FIX   0
 #endif
-#define bootLogoTop 30  // (MB) wysokość logo dla większego pliku wyżej
+#define bootLogoTop 30  // (MB) logo height for the larger file, higher up
 
 /* SROLLS  */                            /* {{ left, top, fontsize, align }, buffsize, uppercase, width, scrolldelay, scrolldelta, scrolltime } */
 #ifndef LAYOUT_F
-const ScrollConfig metaConf       PROGMEM = {{ TFT_FRAMEWDT, 0, 36, WA_LEFT }, 140, true, MAX_WIDTH, 5000, 1, 30 };  // (MB) test od lewej, plynnie: 1 px co 30 ms
+const ScrollConfig metaConf       PROGMEM = {{ TFT_FRAMEWDT, 0, 36, WA_LEFT }, 140, true, MAX_WIDTH, 5000, 1, 30 };  // (MB) test from the left, smooth: 1 px every 30 ms
 #endif
 #ifndef LAYOUT_F
-const ScrollConfig title1Conf     PROGMEM = {{TFT_FRAMEWDT, 55, 20, WA_LEFT}, 140, true, MAX_WIDTH, 5000, 1, 30};    // (MB) test od lewej, plynnie: 1 px co 30 ms
+const ScrollConfig title1Conf     PROGMEM = {{TFT_FRAMEWDT, 55, 20, WA_LEFT}, 140, true, MAX_WIDTH, 5000, 1, 30};    // (MB) test from the left, smooth: 1 px every 30 ms
 #endif
 #ifndef LAYOUT_F
-const ScrollConfig title2Conf     PROGMEM = {{TFT_FRAMEWDT, 81, 20, WA_LEFT}, 140, true, MAX_WIDTH, 5000, 1, 30};    // (MB) test od lewej, plynnie: 1 px co 30 ms
+const ScrollConfig title2Conf     PROGMEM = {{TFT_FRAMEWDT, 81, 20, WA_LEFT}, 140, true, MAX_WIDTH, 5000, 1, 30};    // (MB) test from the left, smooth: 1 px every 30 ms
 #endif
-const ScrollConfig playlistConf   PROGMEM = {{ TFT_FRAMEWDT, 146, 24, WA_LEFT }, 140, true, MAX_WIDTH, 1000, 2, 20 };  // (MB) 2 px co 20 ms (100 px/s, 50 klatek/s) zamiast 7 px co 60 ms
+const ScrollConfig playlistConf   PROGMEM = {{ TFT_FRAMEWDT, 146, 24, WA_LEFT }, 140, true, MAX_WIDTH, 1000, 2, 20 };  // (MB) 2 px every 20 ms (100 px/s, 50 frames/s) instead of 7 px every 60 ms
 const ScrollConfig apTitleConf    PROGMEM = {{ TFT_FRAMEWDT, TFT_FRAMEWDT, 4, WA_CENTER }, 140, false, MAX_WIDTH, 0, 7, 40 };
 const ScrollConfig apSettConf     PROGMEM = {{ TFT_FRAMEWDT, 320-TFT_FRAMEWDT-16, 2, WA_LEFT }, 140, false, MAX_WIDTH, 0, 5, 40 };
 #ifndef LAYOUT_F
-const ScrollConfig weatherConf    PROGMEM = {{ TFT_FRAMEWDT, 107, 20, WA_CENTER }, 140, false, MAX_WIDTH, 5000, 4, 60 };  // (MB) 60 = ta sama prędkość co przy pętli 30 ms
+const ScrollConfig weatherConf    PROGMEM = {{ TFT_FRAMEWDT, 107, 20, WA_CENTER }, 140, false, MAX_WIDTH, 5000, 4, 60 };  // (MB) 60 = the same speed as with the 30 m loop
 #endif
 
 /* BACKGROUNDS  */                       /* {{ left, top, fontsize, align }, width, height, outlined } */
@@ -80,13 +80,13 @@ const VolumeWidgetConfig volConf PROGMEM = {180, 288, 90, 25, 21, 2, 1, 8, 10, 1
 
 // left, top, width, height, image1, image2, image3, image4
 #ifndef LAYOUT_F
-const WifiWidgetConfig wifiConf PROGMEM = {440, 288, 30, 25, "/images/wifi_1_30x25.png", "/images/wifi_2_30x25.png", "/images/wifi_3_30x25.png", "/images/wifi_4_30x25.png"}; // (MB) miejsce jak u autora, rysowane słupki
+const WifiWidgetConfig wifiConf PROGMEM = {440, 288, 30, 25, "/images/wifi_1_30x25.png", "/images/wifi_2_30x25.png", "/images/wifi_3_30x25.png", "/images/wifi_4_30x25.png"}; // (MB) position as in the author's version, drawn bars
 #endif
 const BtWidgetConfig btConf     PROGMEM = {408, 288, 30, 25};
 
 //left, top, textsize, align, border, radius, fill, paddingX, paddingY, dimension
 #ifndef LAYOUT_F
-const BitrateBoxConfig bitrateConf PROGMEM = {TFT_FRAMEWDT, 145, 20, WA_CENTER, 1, 4, true, 0, 0, 64};  // (MB) większy widget bitrate
+const BitrateBoxConfig bitrateConf PROGMEM = {TFT_FRAMEWDT, 145, 20, WA_CENTER, 1, 4, true, 0, 0, 64};  // (MB) larger bitrate widget
 #endif
 
 /* left, top, textsize, width, onebandwidth (width), onebandheight (height), bandsHspace (space), bandsVspace (vspace), numofbands (perheight), fadespeed, labelwidth, labelheight} */
@@ -98,77 +98,77 @@ const VU_WidgetConfig vuConf PROGMEM = {37, 258, 9, 300, 7, 6, 2, 30, 11, 22, 12
 const VU_WidgetConfig vuConfBidirectional PROGMEM = {45, 265, 8, 180, 7, 6, 2, 20, 9, 22, 12}; // BOOMBOX_STYLE: két VU egymás mellett
 #endif
 
-/* (MB) "!" niskiego bufora audio: biały kwadrat po prawej stronie, na środku wysokości VU-metra
-   (VU: góra 258, wysokość 7+6+7 = 20, środek 268). Prawa krawędź równo z ikoną Wi-Fi (470). */
+/* (MB) Low audio buffer "!": white square on the right, at the middle height of the VU meter
+   (VU: top 258, height 7+6+7 = 20, middle 268). Right edge in line with the Wi-Fi icon (470). */
 #ifndef LAYOUT_F
 #define BUFWARN_SIZE 18
 #define BUFWARN_LEFT (470 - BUFWARN_SIZE)
 #define BUFWARN_TOP  (268 - BUFWARN_SIZE / 2)
 #endif
 
-/* (MB) LOGO STACJI (włączane przez STATION_LOGO w myoptions.h): kwadrat 64x64 na wysokości pola kodeka,
-   na środku między kodekiem (koniec x=74) a zegarem (początek x≈188). Przy włączonych imieninach chowane. */
+/* (MB) STATION LOGO (enabled by STATION_LOGO in myoptions.h): 64x64 square at the height of the codec field,
+   centered between the codec (ends at x=74) and the clock (starts at x≈188). Hidden when namedays are on. */
 #define STATION_LOGO_CONF 1
 // left, top, width, height
 #ifndef LAYOUT_F
 const ImageWidgetConfig stationLogoConf PROGMEM = {99, 145, 64, 64};
 #endif
 
-/* (MB) USYPIANIE: animacja gaśnięcia jak w starym telewizorze kineskopowym */
+/* (MB) SLEEP: CRT TV style switch-off animation */
 #define SLEEP_CRT_ANIM 1
 
-/* (MB) EKRAN AKTUALIZACJI: pasek postępu zamiast samego napisu, bez dolnego paska (głośność, kanał) */
+/* (MB) UPDATE SCREEN: progress bar instead of just a text, no bottom bar (volume, channel) */
 #define UPD_SCREEN 1
 // left, top, width, height, textsize, align, border, radius, fill, paddingX, paddingY
-const textBoxConfig updTitleConf  PROGMEM = {TFT_FRAMEWDT, 2, MAX_WIDTH, 42, 36, WA_CENTER, 0, 0, true, 0, 0};    // napis AKTUALIZACJA
-const textBoxConfig updWhatConf   PROGMEM = {TFT_FRAMEWDT, 68, MAX_WIDTH, 32, 24, WA_CENTER, 0, 0, true, 0, 0};    // co jest wgrywane
+const textBoxConfig updTitleConf  PROGMEM = {TFT_FRAMEWDT, 2, MAX_WIDTH, 42, 36, WA_CENTER, 0, 0, true, 0, 0};    // UPDATE text
+const textBoxConfig updWhatConf   PROGMEM = {TFT_FRAMEWDT, 68, MAX_WIDTH, 32, 24, WA_CENTER, 0, 0, true, 0, 0};    // what is being uploaded
 const textBoxConfig updPctConf    PROGMEM = {TFT_FRAMEWDT, 166, MAX_WIDTH, 44, 36, WA_CENTER, 0, 0, true, 0, 0};   // procenty
-const textBoxConfig updWarnConf   PROGMEM = {50, 244, 380, 48, 24, WA_CENTER, 2, 8, true, 0, 0};                 // ostrzeżenie w ramce
+const textBoxConfig updWarnConf   PROGMEM = {50, 244, 380, 48, 24, WA_CENTER, 2, 8, true, 0, 0};                 // warning in a frame
 /* {{ left, top, fontsize, align }, width, height, outlined } */
-const FillConfig    updBarConf    PROGMEM = {{40, 120, 0, WA_LEFT}, 400, 32, true};                               // pasek postępu
+const FillConfig    updBarConf    PROGMEM = {{40, 120, 0, WA_LEFT}, 400, 32, true};                               // progress bar
 
 
-/* (MB) ================= UKLAD F (LAYOUT_F w myoptions.h) =================
-   Lewy pas 160 px w kolorze logo: logo 128 (16,16), pod nim 2 pionowe slupki VU (18 px, odstep 6) i kodek.
-   Prawa kolumna od x=178 do 464 (286 px): stan (Wi-Fi, siec i IP, glosnosc), numer + nazwa stacji,
-   wykonawca, tytul w 2 wierszach, pogoda albo imieniny, data i zegar. Napisy bez przewijania. */
+/* (MB) ================= LAYOUT F (LAYOUT_F in myoptions.h) =================
+   Left strip 160 px in the logo color: logo 128 (16,16), below it 2 vertical VU bars and the codec.
+   Right column from x=178 to 464 (286 px): status (Wi-Fi, network and IP, volume), number + station name,
+   artist, title in 2 rows, weather, namedays or date, and the clock. No scrolling except the station name. */
 #ifdef LAYOUT_F
 #define LF_COL      178
 #define LF_COLW     286
 #define HIDE_HEAPBAR
-// nazwa stacji: zawsze czcionka 26 (wysokosc 33, srodek na wysokosci plakietki numeru);
-// za dluga: po 5 s wolne przewijanie, 1 px co 40 ms
+// station name: always font 26 (height 33, centered on the number badge);
+// too long: after 5 s slow scrolling, 1 px every 40 ms
 const ScrollConfig metaConf       PROGMEM = {{ 226, 48, 26, WA_LEFT }, 140, false, 238, 5000, 1, 40 };
 const ScrollConfig title1Conf     PROGMEM = {{ LF_COL, 94, 26, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 1 };
 const ScrollConfig title2Conf     PROGMEM = {{ LF_COL, 130, 24, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 2 };
-// wiersz informacji (y 196): tekst pogody + ikona na prawym koncu albo imieniny; oba wlaczone = na zmiane.
-// Wszystko rowno do prawej krawedzi (jak zegar).
+// info row (y 196): weather text + icon at the right end, namedays or date; several enabled = rotating.
+// Everything aligned to the right edge (like the clock).
 #define LF_INFO_TOP 196
 #define LF_INFO_MS  8000
 const ScrollConfig weatherConf    PROGMEM = {{ LF_COL, LF_INFO_TOP + 1, 18, WA_RIGHT }, 300, false, LF_COLW - 36, 0, 0, 0, 1 };
-#define LF_WICON_X  (LF_COL + LF_COLW - 30) // ikona pogody (30 px) na prawym koncu wiersza
-const ScrollConfig lfDateConf     PROGMEM = {{ LF_COL, LF_INFO_TOP + 1, 18, WA_RIGHT }, 60, false, LF_COLW, 0, 0, 0, 1 }; // data (kolor daty z motywu)
+#define LF_WICON_X  (LF_COL + LF_COLW - 30) // weather icon (30 px) at the right end of the row
+const ScrollConfig lfDateConf     PROGMEM = {{ LF_COL, LF_INFO_TOP + 1, 18, WA_RIGHT }, 60, false, LF_COLW, 0, 0, 0, 1 }; // date (date color from the theme)
 const textBoxConfig ipBoxConf     PROGMEM = {208, 8, 180, 24, 16, WA_LEFT, 0, 0, true, 0, 0};
 const textBoxConfig chBoxConf     PROGMEM = {LF_COL, 51, 40, 26, 16, WA_CENTER, 0, 5, true, 0, 0};
 const WidgetConfig clockConf      PROGMEM = {16, 236, 2, WA_RIGHT,};
 const WidgetConfig dateConf       PROGMEM = { LF_COL, 290, 16, WA_LEFT };
-const NamedayWidgetConfig namedayConf    PROGMEM = { LF_COL, LF_INFO_TOP, LF_COLW, 24, 16, 18, WA_RIGHT}; // 18, a gdy sie nie miesci 16
-// glosnosc w miejscu zegara (y 232-310): podpis i pasek z lewej, liczba czcionka zegara z prawej
+const NamedayWidgetConfig namedayConf    PROGMEM = { LF_COL, LF_INFO_TOP, LF_COLW, 24, 16, 18, WA_RIGHT}; // 18, or 16 when it does not fit
+// volume in place of the clock (y 232-310): label and bar on the left, number in the clock font on the right
 #define LF_VOL_TOP    232
 #define LF_VOL_H      78
 #define LF_VOL_NUM_Y  4
 #define LF_VOL_LBL_Y  16
 #define LF_VOL_BAR_Y  42
 #define LF_VOL_BAR_H  14
-// wpisywanie numeru stacji: nazwa wybieranej stacji na cala szerokosc pod paskiem stanu (dluga: 2 wiersze mniejsza czcionka)
+// station number entry: name of the selected station across the full width under the status bar (long: 2 rows, smaller font)
 const ScrollConfig lfDlgConf      PROGMEM = {{ 16, 62, 26, WA_CENTER }, 140, false, 448, 0, 0, 0, 1, 20 };
 const VolumeWidgetConfig volConf PROGMEM = {394, 8, 70, 24, 13, 2, 1, 10, 12, 16, 3, 0};
 const WifiWidgetConfig wifiConf PROGMEM = {LF_COL, 8, 24, 24, nullptr, nullptr, nullptr, nullptr};
 const BitrateBoxConfig bitrateConf PROGMEM = {144 - LF_BR_W, 262, 14, WA_RIGHT, 0, 0, false, 0, 0, 64};
 #define VU_HAS_DUAL_CONF 1
-// left, top, wysokosc slupka, szerokosc slupka, odstep (reszta pol nieuzywana w ukladzie F)
+// left, top, bar height, bar width, gap (other fields unused in layout F)
 const VU_WidgetConfig vuConf PROGMEM = {16, 160, 9, 144, 14, 6, 2, 30, 11, 22, 12};
-// dwukierunkowy w ukladzie F: jeden slupek szerokosci obu zwyklych z przerwa (14+6+14), lewy kanal od srodka w gore, prawy w dol
+// bidirectional in layout F: one bar as wide as both normal ones with the gap (14+6+14), left channel from the center up, right down
 const VU_WidgetConfig vuConfBidirectional PROGMEM = {16, 160, 9, 144, 34, 6, 2, 30, 11, 22, 12};
 #define BUFWARN_SIZE 16
 #define BUFWARN_LEFT 380

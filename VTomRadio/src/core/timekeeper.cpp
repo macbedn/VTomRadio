@@ -551,7 +551,6 @@ bool _getWeather() {
                             const char* desc = descIdx >= 0 ? LANG::weatherDesc[descIdx] : "?";
                             float       tempf = w.temp;
                             float       tempfl = w.feelsLike;
-                            float       wind_speed = w.windSpeed;
                             const int   press = w.pressure;
                             const int   hum = w.humidity;
                             const int   wind_deg = w.windDeg;
@@ -564,7 +563,7 @@ bool _getWeather() {
                             sprintf(timekeeper.weatherBuf, LANG::weatherFmt, tempf, press, hum);
 #    else
 #        if EXT_WEATHER
-                            sprintf(timekeeper.weatherBuf, LANG::weatherFmt, desc, tempf, tempfl, press, hum, wind_speed, LANG::wind[(int)(wind_deg / 22.5)]);
+                            sprintf(timekeeper.weatherBuf, LANG::weatherFmt, desc, tempf, tempfl, press, hum, w.windSpeed, LANG::wind[(int)(wind_deg / 22.5)]);
 #        else
                             sprintf(timekeeper.weatherBuf, LANG::weatherFmt, desc, tempf, press, hum);
 #        endif

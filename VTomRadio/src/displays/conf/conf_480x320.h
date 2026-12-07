@@ -80,7 +80,7 @@ const VolumeWidgetConfig volConf PROGMEM = {180, 288, 90, 25, 21, 2, 1, 8, 10, 1
 
 // left, top, width, height, image1, image2, image3, image4
 #ifndef LAYOUT_F
-const WifiWidgetConfig wifiConf PROGMEM = {440, 288, 30, 25, "/images/wifi_1_30x25.png", "/images/wifi_2_30x25.png", "/images/wifi_3_30x25.png", "/images/wifi_4_30x25.png"}; // (MB) position as in the author's version, drawn bars
+const WifiWidgetConfig wifiConf PROGMEM = {442, 288, 30, 25, "/images/wifi_1_30x25.png", "/images/wifi_2_30x25.png", "/images/wifi_3_30x25.png", "/images/wifi_4_30x25.png"}; // (MB) position as in the author's version, drawn bars
 #endif
 const BtWidgetConfig btConf     PROGMEM = {408, 288, 30, 25};
 

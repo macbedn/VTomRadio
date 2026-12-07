@@ -24,6 +24,8 @@ extern volatile uint32_t lfVersion; // rosnie po kazdym przemalowaniu pasa: VU i
 bool lfColorsFromLogo(const uint16_t* px, int w, int h);
 // Kolory bez logo (brak logo stacji). Zwraca true, gdy sie zmienily.
 bool lfColorsDefault();
+// Zrodlo dzwieku inne niz radio internetowe: wlasny kolor pasa (1 = karta SD, 2 = Bluetooth, 3 = DLNA).
+bool lfColorsSource(uint8_t src);
 
 // Ikona pogody (kod WMO z open-meteo, -1 = jeszcze brak danych) w wierszu pogody.
 #    define LF_WICON_W 30

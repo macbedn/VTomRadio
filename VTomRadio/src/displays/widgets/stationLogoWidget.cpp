@@ -6,6 +6,7 @@
 #    include "../../core/config.h"
 #    include "../../core/stationlogo.h"
 #    include "layoutF.h"
+#    include "../../core/fonts.h"
 
 // Zaokrąglone rogi jak ramka ikony kodeka (bitrateConf: promień 4 px). Narożne piksele poza łukiem dostają kolor tła.
 #    define SLOGO_RADIUS 4
@@ -100,9 +101,49 @@ static void lfScaleLogo(const uint16_t* src, uint16_t* dst, uint16_t bg) {
 }
 
 // Caly lewy pas: tlo w kolorze logo + logo. VU i kodek rysuja sie po zmianie lfVersion.
+void StationLogoWidget::_drawSourceF() {
+    const int x = _config.left, y = _config.top, S = LF_LOGO, cx = x + S / 2;
+    const uint16_t bg = lfColors.track, fg = lfColors.vu;
+    dsp.fillRoundRect(x, y, S, S, 10, bg);
+    const char* label = "";
+    if (_src == 1) { // karta SD: prostokat ze scietym rogiem i stykami
+        label = "SD card";
+        const int w = 54, h = 68, l = cx - w / 2, t = y + 14, cut = 16;
+        dsp.fillRoundRect(l, t, w, h, 5, fg);
+        dsp.fillTriangle(l + w - cut, t, l + w + 1, t, l + w + 1, t + cut, bg);
+        for (int i = 0; i < 4; i++) dsp.fillRect(l + 8 + i * 9, t + 6, 5, 14, bg);
+    } else if (_src == 2) { // znak Bluetooth (jak w btWidget)
+        label = "Bluetooth";
+        const int top = y + 12, bottom = y + 86, hw = (bottom - top) / 3, up = top + (bottom - top) / 4, lo = bottom - (bottom - top) / 4;
+        const float r = 3.5f;
+        dsp.drawWideLine(cx, top, cx, bottom, r, fg);
+        dsp.drawWideLine(cx, top, cx + hw, up, r, fg);
+        dsp.drawWideLine(cx + hw, up, cx - hw, lo, r, fg);
+        dsp.drawWideLine(cx - hw, up, cx + hw, lo, r, fg);
+        dsp.drawWideLine(cx + hw, lo, cx, bottom, r, fg);
+    } else { // DLNA: serwer w sieci domowej, trzy polaczone wezly
+        label = "DLNA";
+        const int t = y + 16;
+        dsp.drawWideLine(cx, t + 14, cx - 34, t + 58, 2.5f, fg);
+        dsp.drawWideLine(cx, t + 14, cx + 34, t + 58, 2.5f, fg);
+        dsp.drawWideLine(cx - 34, t + 58, cx + 34, t + 58, 2.5f, fg);
+        dsp.fillCircle(cx, t + 14, 14, fg);
+        dsp.fillCircle(cx - 34, t + 58, 11, fg);
+        dsp.fillCircle(cx + 34, t + 58, 11, fg);
+    }
+    if (font_vlw_20) dsp.loadFont(font_vlw_20);
+    dsp.setTextColor(lfColors.text, bg);
+    dsp.setTextDatum(lgfx::top_center);
+    dsp.drawString(label, cx, y + S - 30);
+    dsp.unloadFont();
+    dsp.setTextDatum(lgfx::top_left);
+}
+
 void StationLogoWidget::_drawPanelF() {
     dsp.fillRect(0, 0, LF_PANEL_W, dsp.height(), lfColors.panel);
-    if (_has && _big) {
+    if (_src) {
+        _drawSourceF();
+    } else if (_has && _big) {
         lfScaleLogo(_buf, _big, lfColors.panel);
         dsp.pushImage(_config.left, _config.top, LF_LOGO, LF_LOGO, reinterpret_cast<const lgfx::rgb565_t*>(_big));
     } else {
@@ -160,6 +201,16 @@ void StationLogoWidget::_refresh(bool force) {
         // logo tylko gdy gra stacja z listy (nie np. adres z presetów)
         if (_stKey && strcmp(_url, config.station.url) == 0) key = _stKey;
     }
+    uint8_t src = 0; // (MB) zrodlo dzwieku
+#    ifdef LAYOUT_F
+    if (config.getMode() == PM_SDCARD) src = 1;
+    else if (config.getMode() == PM_BLUETOOTH) src = 2;
+    else if (config.isDlnaMode()) src = 3;
+    if (src != _src) {
+        _src = src;
+        force = true;
+    }
+#    endif
     bool changed = force || key != _key;
     if (!changed && stationLogo.version() != _ver) {
         // zmiana w logo: wczytujemy tylko, gdy dotyczy bieżącej stacji (mniej odczytów flash)
@@ -172,7 +223,8 @@ void StationLogoWidget::_refresh(bool force) {
         const bool had = _has;
         _has = key && _buf && stationLogo.load(key, _buf);
 #    ifdef LAYOUT_F
-        if (_has) lfColorsFromLogo(_buf, SLOGO_W, SLOGO_H);
+        if (_src) lfColorsSource(_src);
+        else if (_has) lfColorsFromLogo(_buf, SLOGO_W, SLOGO_H);
         else lfColorsDefault();
         _draw();
         return;

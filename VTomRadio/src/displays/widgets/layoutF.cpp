@@ -9,6 +9,7 @@ LayoutFColors     lfColors = {0x2124, 0x10A3, 0xF52A, 0xCE38};
 volatile uint32_t lfVersion = 1;
 volatile int16_t  lfWeatherCode = -1;
 volatile uint8_t  lfWeatherDay = 1;
+volatile uint8_t  lfSrcTest = 0;
 
 static uint16_t lfRgb(float r, float g, float b) {
     const int R = (int)lroundf(r * 255.f), G = (int)lroundf(g * 255.f), B = (int)lroundf(b * 255.f);

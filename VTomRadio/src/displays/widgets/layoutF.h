@@ -26,6 +26,9 @@ bool lfColorsFromLogo(const uint16_t* px, int w, int h);
 bool lfColorsDefault();
 // Zrodlo dzwieku inne niz radio internetowe: wlasny kolor pasa (1 = karta SD, 2 = Bluetooth, 3 = DLNA).
 bool lfColorsSource(uint8_t src);
+// Proba wygladu: http://<IP radia>/?lfsrc=1..3 udaje zrodlo SD / Bluetooth / DLNA (radio dalej gra), 0 = koniec.
+// Do restartu, bez zapisu.
+extern volatile uint8_t lfSrcTest;
 
 // Ikona pogody (kod WMO z open-meteo, -1 = jeszcze brak danych) w wierszu pogody.
 #    define LF_WICON_W 30

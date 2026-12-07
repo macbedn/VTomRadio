@@ -7,6 +7,7 @@
 #include "config.h"
 #include "timekeeper.h" // (MB) auto strefa czasu
 #include "stationlogo.h" // (MB)
+#include "../displays/widgets/layoutF.h" // (MB) proba wygladu zrodla
 #include "clock_tts.h"
 #include "controls.h"
 #include "fonts.h"
@@ -512,6 +513,14 @@ bool CommandHandler::exec(const char* command, const char* value, uint8_t cid) {
         netserver.requestOnChange(GETTIMEZONE, cid);
         return true;
     }
+#ifdef LAYOUT_F
+    if (strEquals(command, "lfsrc")) { // (MB) proba wygladu zrodla: 0 radio, 1 SD, 2 Bluetooth, 3 DLNA
+        const int v = atoi(value);
+        lfSrcTest = (v >= 1 && v <= 3) ? v : 0;
+        display.putRequest(NEWSTATION);
+        return true;
+    }
+#endif
     if (strEquals(command, "autotz")) { // (MB) auto strefa czasu z Open-Meteo
         mbSetAutoTz(atoi(value) != 0);
         netserver.requestOnChange(GETTIMEZONE, cid);

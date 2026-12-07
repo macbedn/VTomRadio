@@ -206,6 +206,7 @@ void StationLogoWidget::_refresh(bool force) {
     if (config.getMode() == PM_SDCARD) src = 1;
     else if (config.getMode() == PM_BLUETOOTH) src = 2;
     else if (config.isDlnaMode()) src = 3;
+    if (lfSrcTest) src = lfSrcTest; // proba wygladu (?lfsrc=)
     if (src != _src) {
         _src = src;
         force = true;

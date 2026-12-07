@@ -9,7 +9,6 @@ LayoutFColors     lfColors = {0x2124, 0x10A3, 0xF52A, 0xCE38};
 volatile uint32_t lfVersion = 1;
 volatile int16_t  lfWeatherCode = -1;
 volatile uint8_t  lfWeatherDay = 1;
-volatile uint8_t  lfSrcTest = 0;
 
 static uint16_t lfRgb(float r, float g, float b) {
     const int R = (int)lroundf(r * 255.f), G = (int)lroundf(g * 255.f), B = (int)lroundf(b * 255.f);
@@ -57,12 +56,6 @@ static bool lfSet(const LayoutFColors& c) {
 bool lfColorsDefault() {
     // grafit + bursztyn (jak w makiecie dla logo bez koloru)
     return lfSet({lfRgb(0.063f, 0.067f, 0.075f), lfRgb(0.165f, 0.125f, 0.070f), lfRgb(0.949f, 0.647f, 0.255f), lfRgb(0.788f, 0.780f, 0.753f)});
-}
-
-bool lfColorsSource(uint8_t src) {
-    // SD zielony, Bluetooth niebieski, DLNA fioletowy; jasnosci jak przy kolorach z logo
-    const float hh = src == 1 ? 0.36f : src == 2 ? 0.60f : 0.78f, s = 0.55f;
-    return lfSet({lfHls(hh, 0.065f, s), lfHls(hh, 0.15f, 0.5f), lfHls(hh, 0.70f, 0.8f), lfHls(hh, 0.84f, 0.4f)});
 }
 
 bool lfColorsFromLogo(const uint16_t* px, int w, int h) {

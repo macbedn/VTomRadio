@@ -1369,24 +1369,10 @@ void Display::_station() {
 
 void Display::_channel() {
     if (!_chbox) { return; }
-#    ifdef LAYOUT_F
-    if (lfSrcTest == 2) { // (MB) proba wygladu: udawany Bluetooth
-        _chbox->setText("BT");
-        return;
-    }
-#    endif
     if (config.getMode() == PM_BLUETOOTH) {
-#    ifdef LAYOUT_F
-        _chbox->setText("BT"); // (MB) uklad F: waska plakietka, zrodlo pokazuje ikona w miejscu logo
-#    else
         _chbox->setText("BT-Input");
-#    endif
     } else if (config.getMode() == PM_SDCARD) {
-#    ifdef LAYOUT_F
-        _chbox->setText(config.lastStation(), "%d"); // (MB)
-#    else
         _chbox->setText(config.lastStation(), "SD:%d");
-#    endif
     } else {
 #    ifdef LAYOUT_F
         _chbox->setText(config.lastStation(), "%d"); // (MB) uklad F: sam numer na plakietce przed nazwa

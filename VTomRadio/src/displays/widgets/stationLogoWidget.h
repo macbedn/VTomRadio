@@ -25,9 +25,7 @@ class StationLogoWidget : public Widget {
 #    ifdef LAYOUT_F
 #        define LF_LOGO 128
     void      _drawPanelF();
-    void      _drawSourceF(); // ikona zrodla (SD, Bluetooth, DLNA) w miejscu logo
     uint16_t* _big = nullptr; // logo 128x128 (PSRAM)
-    uint8_t   _src = 0;       // 0 = radio internetowe, 1 = SD, 2 = Bluetooth, 3 = DLNA
 #    endif
 
     ImageWidgetConfig _cfg;

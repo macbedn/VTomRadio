@@ -2297,15 +2297,17 @@ void handleNotFound(AsyncWebServerRequest *request) {
     return;
   }
   if (request->url() == "/variables.js") {  //DLNA mod
+    static char varsBuf[256]; // (MB) nsBuf (170) was already full (168 chars) before logoSupported; static, not on the small async_tcp stack
     snprintf(
-      netserver.nsBuf, sizeof(netserver.nsBuf),
+      varsBuf, sizeof(varsBuf),
       "var fwVersion='%s';\n"
       "var themeCsvVersion='%s';\n"
       "var formAction='%s';\n"
       "var playMode='%s';\n"
     "var isStaConnected=%d;\n"
       "var dlnaSupported=%d;\n"
-      "var btSupported=%d;\n",
+      "var btSupported=%d;\n"
+      "var logoSupported=%d;\n", // (MB) logo stacji tylko w LAYOUT_MB; bez niego panel chowa ikone i przycisk logo
       FW_VERSION, THEME_CSV_VERSION, (network.status == CONNECTED && !config.emptyFS) ? "webboard" : "", (network.status == CONNECTED) ? "player" : "ap",
     (network.status == CONNECTED) ? 1 : 0,
 #ifdef USE_DLNA
@@ -2314,12 +2316,17 @@ void handleNotFound(AsyncWebServerRequest *request) {
       0,
 #endif
 #ifdef USE_BLUETOOTH
+      1,
+#else
+      0,
+#endif
+#ifdef STATION_LOGO
       1
 #else
       0
 #endif
     );
-      AsyncWebServerResponse *response = request->beginResponse(200, "application/javascript", netserver.nsBuf);
+      AsyncWebServerResponse *response = request->beginResponse(200, "application/javascript", varsBuf);
       response->addHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
       response->addHeader("Pragma", "no-cache");
       response->addHeader("Expires", "0");

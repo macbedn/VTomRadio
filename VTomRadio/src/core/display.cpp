@@ -266,10 +266,10 @@ void Display::_buildPager() {
     _weather = new ScrollWidget("\007", weatherConf, config.theme.weather, config.theme.background);
 #    endif
 
-    _chbox = new textBoxWidget(chBoxConf, 12, false, config.theme.ch, config.theme.ch_bg, config.theme.ch_border);
 #    ifdef LAYOUT_F
-    if (_chbox) { pages[PG_PLAYER]->addWidget(_chbox); } // (MB) layout F: current station number only on the main screen
+    _chbox = nullptr; // (MB) layout F: the number is on a badge in the left strip (BitrateWidget), the station name starts at the column edge
 #    else
+    _chbox = new textBoxWidget(chBoxConf, 12, false, config.theme.ch, config.theme.ch_bg, config.theme.ch_border);
     if (_chbox) { _footer->addWidget(_chbox); }
 #    endif
     if (_volwidget) { _footer->addWidget(_volwidget); }

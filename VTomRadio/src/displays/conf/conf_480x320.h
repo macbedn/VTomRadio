@@ -136,9 +136,9 @@ const FillConfig    updBarConf    PROGMEM = {{40, 120, 0, WA_LEFT}, 400, 32, tru
 #define LF_COL      178
 #define LF_COLW     286
 #define HIDE_HEAPBAR
-// station name: always font 26 (height 33, centered on the number badge);
+// station name: always font 26, full column width (the station number is on a badge in the left strip);
 // too long: after 5 s slow scrolling, 1 px every 40 ms
-const ScrollConfig metaConf       PROGMEM = {{ 226, 48, 26, WA_LEFT }, 140, false, 238, 5000, 1, 40 };
+const ScrollConfig metaConf       PROGMEM = {{ LF_COL, 48, 26, WA_LEFT }, 140, false, LF_COLW, 5000, 1, 40 };
 const ScrollConfig title1Conf     PROGMEM = {{ LF_COL, 94, 26, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 1 };
 const ScrollConfig title2Conf     PROGMEM = {{ LF_COL, 130, 24, WA_LEFT }, 140, false, LF_COLW, 0, 0, 0, 2 };
 // info row (y 196): weather text + icon at the right end, namedays or date; several enabled = rotating.
@@ -149,7 +149,6 @@ const ScrollConfig weatherConf    PROGMEM = {{ LF_COL, LF_INFO_TOP + 1, 18, WA_R
 #define LF_WICON_X  (LF_COL + LF_COLW - 30) // weather icon (30 px) at the right end of the row
 const ScrollConfig lfDateConf     PROGMEM = {{ LF_COL, LF_INFO_TOP + 1, 18, WA_RIGHT }, 60, false, LF_COLW, 0, 0, 0, 1 }; // date (date color from the theme)
 const textBoxConfig ipBoxConf     PROGMEM = {208, 8, 180, 24, 16, WA_LEFT, 0, 0, true, 0, 0};
-const textBoxConfig chBoxConf     PROGMEM = {LF_COL, 51, 40, 26, 16, WA_CENTER, 0, 5, true, 0, 0};
 const WidgetConfig clockConf      PROGMEM = {16, 236, 2, WA_RIGHT,};
 const WidgetConfig dateConf       PROGMEM = { LF_COL, 290, 16, WA_LEFT };
 const NamedayWidgetConfig namedayConf    PROGMEM = { LF_COL, LF_INFO_TOP, LF_COLW, 24, 16, 18, WA_RIGHT}; // 18, or 16 when it does not fit

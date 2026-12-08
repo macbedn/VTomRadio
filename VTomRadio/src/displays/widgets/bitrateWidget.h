@@ -50,6 +50,7 @@ class BitrateWidget : public Widget {
     uint32_t _fVer = 0;
     int16_t  _fx = -1, _fy = -1; // where the codec field is (depends on the VU width)
     uint8_t  _fSrc = 0xFF;       // sound source on the badge (0 WEB, 1 SD, 2 BT, 3 DLNA)
+    uint16_t _fNum = 0xFFFF;     // number on the badge under the source (0 = no badge)
     void     _drawF();
     void     _drawSourceF(int16_t w, int16_t h); // plakietka zrodla nad kodekiem
 #    endif

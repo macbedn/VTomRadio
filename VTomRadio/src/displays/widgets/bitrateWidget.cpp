@@ -314,8 +314,13 @@ static uint8_t lfSource() {
     return 0;
 }
 
+// (MB) number on the badge under the source: station / DLNA item / SD track; BT has no number (0)
+static uint16_t lfNumber() {
+    return lfSource() == 2 ? 0 : config.lastStation();
+}
+
 void BitrateWidget::loop() {
-    if (_active && (_fVer != lfVersion || _fSrc != lfSource())) _draw();
+    if (_active && (_fVer != lfVersion || _fSrc != lfSource() || _fNum != lfNumber())) _draw();
 }
 
 // (MB) Plakietka zrodla (WEB / SD / BT / DLNA) w gornej czesci pola: ramka w kolorze zgaszonych segmentow VU,
@@ -433,12 +438,14 @@ void BitrateWidget::_drawF() {
     _spr->setTextDatum(lgfx::bottom_center);
     const int16_t avail = w - 2 * 10; // at least 10 px from the VU and from the edge
     int16_t       bw = 0, bh = 0;
+    uint8_t       numSz = 20; // (MB) station number in the same font size as kb/s
     if (_bitrate && !_bluetooth) {
         snprintf(_buf, sizeof(_buf), "%u kb/s", (unsigned)_bitrate);
         static const uint8_t bsz[] = {20, 18, 16, 14};
         for (uint8_t sz : bsz) {
             const uint8_t* f = lfFontBySize(sz);
             if (!f) continue;
+            numSz = sz;
             _spr->loadFont(f);
             bw = _spr->textWidth(_buf);
             bh = _spr->fontHeight();
@@ -454,7 +461,24 @@ void BitrateWidget::_drawF() {
         _spr->loadFont(f);
         if (_spr->textWidth(fmt) <= cmax) break;
     }
-    _spr->drawString(fmt, w / 2, h - bh - (bh ? 2 : 0));
+    const int16_t codecBottom = h - bh - (bh ? 2 : 0);
+    _spr->drawString(fmt, w / 2, codecBottom);
+    // (MB) number badge under the source badge: same color, size and radius, centered in the free space above the codec.
+    // Up to 5 digits fit (uint16_t). BT: no number, no badge.
+    _fNum = lfNumber();
+    const int16_t nbx = 10, nbw = w - 2 * 10, nbh = 32;
+    const int16_t gapTop = nbh, gapBot = codecBottom - _spr->fontHeight();
+    if (_fNum && gapBot - gapTop >= nbh) {
+        const int16_t nby = (gapTop + gapBot - nbh) / 2;
+        _spr->fillRoundRect(nbx, nby, nbw, nbh, 6, lfColors.track);
+        const uint8_t* nf = lfFontBySize(numSz);
+        if (nf) _spr->loadFont(nf);
+        char num[8];
+        snprintf(num, sizeof(num), "%u", (unsigned)_fNum);
+        _spr->setTextColor(lfColors.text, lfColors.track);
+        _spr->setTextDatum(lgfx::middle_center);
+        _spr->drawString(num, nbx + nbw / 2, nby + nbh / 2 + 1);
+    }
     _spr->unloadFont();
     _spr->pushSprite(_fx, _fy);
 }

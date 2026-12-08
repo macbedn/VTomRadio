@@ -91,7 +91,7 @@ class Display {
     void    _title();
     void    _station();
     void    _setIpText(); // (MB)
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     uint8_t _lfInfo = 0xFF;      // (MB) what the info row shows: 0 weather, 1 namedays, 2 date (0xFF = nothing yet)
     ScrollWidget* _lfDate = nullptr; // (MB) data w wierszu informacji
     bool    _lfVolShown = false; // (MB) glosnosc narysowana w miejscu zegara

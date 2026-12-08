@@ -141,13 +141,13 @@ Supported languages: HU, PL, NL, GR, DE, CZ, SK, EN, MK (UA Local/namedays/named
 /*----- (autor: 0). Rdzen 1 dostaje wolny czas. Gdy bufor audio na /cpu spada, zakomentuj. -----*/
 #define PL_QUEUE_TICKS 1
 
-/*----- (MB) Logo stacji na ekranie (64x64 obok kodeka). Radio samo je pobiera (icy-logo, radio-browser). -----*/
-/*----- Panel: http://<IP radia>/logos.html. Zakomentuj, żeby wyłączyć. -----*/
-#define STATION_LOGO
-
-/*----- (MB) UKLAD F (test): logo 128 w lewym pasie w kolorze logo, pionowy VU, napisy bez przewijania, -----*/
-/*----- zegar bez sekund. Zakomentuj, zeby wrocic do zwyklego ekranu. Wymaga STATION_LOGO. -----*/
-#define LAYOUT_F
+/*----- (MB) Moj ekran: logo stacji 128x128 w lewym pasie w kolorze logo, pionowy VU, zegar bez sekund. -----*/
+/*----- Logo radio pobiera samo (icy-logo, radio-browser), panel: http://<IP radia>/logos.html -----*/
+/*----- Zakomentuj = ekran autora, bez logo stacji. -----*/
+#define LAYOUT_MB
+#ifdef LAYOUT_MB
+#    define STATION_LOGO   // logo stacji (pobieranie, panel) dziala tylko z LAYOUT_MB
+#endif
 
 /*----- (MB) test: strona http://<IP radia>/cpu z obciazeniem rdzeni -----*/
 #define CPU_STATS

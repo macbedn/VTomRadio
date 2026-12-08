@@ -24,7 +24,7 @@
      = about 0.5 s of silence), while the I2S output has only about 70 ms of reserve. A full input buffer does NOT help.
      So all writes of the logo task (files, indexes, listening time) only when the radio has not played for 2 min,
      and with non-stop playback once a night (3:00-3:30). Until then a new logo waits in PSRAM (slFlashOk).
-   - Result: 64x64 RGB565 (8 KB; 128x128 = 32 KB in layout F) on the theme background. No logo / rejected: retry after 30 days
+   - Result: 64x64 RGB565 (8 KB; 128x128 = 32 KB in layout MB) on the theme background. No logo / rejected: retry after 30 days
      (network error: after 1 day).
 */
 #include "stationlogo.h"
@@ -82,7 +82,7 @@ StationLogo stationLogo;
 #    define SL_LISTEN_DAYS   30
 #    define SL_MAX_URLS      400
 #    define SL_MAX_LISTEN    400
-#    define SL_CACHE_N       40     // logos in PSRAM (SLOGO_BYTES each: 8 KB, 32 KB in layout F)
+#    define SL_CACHE_N       40     // logos in PSRAM (SLOGO_BYTES each: 8 KB, 32 KB in layout MB)
 #    define SL_TOP_N         20     // this many most listened stations keep their logo permanently
 #    define SL_KEEP_N        25     // logo files of stations outside this many most listened are deleted (5 spare places)
 #    define SL_IDLE_MS       120000 // "radio not playing": for 2 min (a station change alone does not count)

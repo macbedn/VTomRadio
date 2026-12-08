@@ -68,7 +68,7 @@ class VuWidget : public Widget {
 
     void _draw();
     void _clear();
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
 #        define LF_SEG    4
 #        define LF_SEGGAP 2
     uint32_t _fVer = 0;

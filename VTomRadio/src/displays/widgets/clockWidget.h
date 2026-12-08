@@ -15,9 +15,9 @@ class ClockWidget : public Widget {
     using Widget::init;
     void            init(WidgetConfig wconf, uint16_t fgcolor, uint16_t bgcolor);
     void            draw(bool force = false);
-#    ifdef LAYOUT_F
-    void            lfRedraw(); // (MB) layout F: redraw the clock (e.g. after the volume was shown in its place)
-    const char*     lfDateText(); // (MB) layout F: today's date in the format from the settings (for the info row)
+#    ifdef LAYOUT_MB
+    void            lfRedraw(); // (MB) layout MB: redraw the clock (e.g. after the volume was shown in its place)
+    const char*     lfDateText(); // (MB) layout MB: today's date in the format from the settings (for the info row)
 #    endif
     uint8_t         textsize() { return _config.textsize; }
     void            clear() { _clearClock(); if (_spr && _spr->getBuffer()) _spr->pushSprite(_clockleft, _config.top); }
@@ -66,7 +66,7 @@ class ClockWidget : public Widget {
     uint16_t     _left();
     uint16_t     _top();
     void         _begin();
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     LGFX_Sprite* _fSpr = nullptr;
     LGFX_Sprite* _fDate = nullptr;
     const void*  _fFont = nullptr;

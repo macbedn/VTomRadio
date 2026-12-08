@@ -5,7 +5,7 @@
 #include "../tools/language.h"
 #include "namedayWidget.h"
 #include "../../core/fonts.h"
-#include "layoutF.h"
+#include "layoutMB.h"
 
 #ifdef NAMEDAYS_FILE
 NamedayWidget::~NamedayWidget() {
@@ -77,7 +77,7 @@ bool NamedayWidget::_applyFont(uint8_t size) {
 void NamedayWidget::_getNamedayUpper(char* dest, size_t len) {
     tm t{};
     network_get_timeinfo_snapshot(&t);
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     const char* nameday = getNameDayAll(t.tm_mon + 1, t.tm_mday); // (MB) all names at once
 #    else
     const char* nameday = getNameDay(t.tm_mon + 1, t.tm_mday);
@@ -104,8 +104,8 @@ void NamedayWidget::_printNameday(bool force) {
 
     _spr->fillSprite(config.theme.background);
 
-#    ifdef LAYOUT_F
-    // (MB) layout F: one row "Namedays: A, B" aligned to the right edge (like the clock).
+#    ifdef LAYOUT_MB
+    // (MB) layout MB: one row "Namedays: A, B" aligned to the right edge (like the clock).
     // Font textsize2; when it does not fit, one size smaller (textsize1).
     {
         char names[48];

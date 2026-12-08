@@ -1,7 +1,7 @@
-// (MB) LAYOUT F: left strip colors from the station logo. Description in layoutF.h.
-#include "layoutF.h"
+// (MB) LAYOUT MB: left strip colors from the station logo. Description in layoutMB.h.
+#include "layoutMB.h"
 
-#ifdef LAYOUT_F
+#ifdef LAYOUT_MB
 #    include <math.h>
 #    include "../display_select.h"
 

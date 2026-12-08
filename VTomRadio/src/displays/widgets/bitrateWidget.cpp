@@ -5,7 +5,7 @@
 #    include "widgets.h"
 #    include "../../core/fonts.h"
 #    include "bitrate_layout.h"
-#    include "layoutF.h"
+#    include "layoutMB.h"
 
 BitrateWidget::~BitrateWidget() {
     if (_spr) {
@@ -108,7 +108,7 @@ void BitrateWidget::setBluetoothInfo(const char* codec) {
 
 void BitrateWidget::_draw() {
     if (!_active) return;
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     _drawF();
     return;
 #    endif
@@ -305,8 +305,8 @@ void BitrateWidget::_draw() {
     */
 }
 
-#    ifdef LAYOUT_F
-// (MB) LAYOUT F: codec and kb/s as plain text in the left strip (no frame), colors from the logo.
+#    ifdef LAYOUT_MB
+// (MB) LAYOUT MB: codec and kb/s as plain text in the left strip (no frame), colors from the logo.
 static uint8_t lfSource() {
     if (config.getMode() == PM_SDCARD) return 1;
     if (config.getMode() == PM_BLUETOOTH) return 2;
@@ -483,7 +483,7 @@ void BitrateWidget::_drawF() {
 #    endif
 
 void BitrateWidget::_clear() {
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     if (_spr && _spr->getBuffer() && _fx >= 0) dsp.fillRect(_fx, _fy, _spr->width(), _spr->height(), lfColors.panel);
     return;
 #    endif

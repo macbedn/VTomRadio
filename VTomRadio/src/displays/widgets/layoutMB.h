@@ -1,11 +1,11 @@
-// (MB) LAYOUT F: shared colors of the left strip, computed from the playing station's logo.
+// (MB) LAYOUT MB: shared colors of the left strip, computed from the playing station's logo.
 // The strip, vertical VU, codec text, station number and station name take their colors from here.
 #pragma once
 
 #include "../../core/options.h"
 #include <stdint.h>
 
-#ifdef LAYOUT_F
+#ifdef LAYOUT_MB
 
 #    define LF_PANEL_W 160 // left strip width
 

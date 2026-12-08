@@ -11,7 +11,7 @@
 #include "../displays/tools/language.h"
 #include "../pluginsManager/pluginsManager.h"
 #include "weather_open_meteo.h"
-#include "../displays/widgets/layoutF.h"
+#include "../displays/widgets/layoutMB.h"
 #include <Preferences.h>
 #if DSP_MODEL == DSP_DUMMY
 #    define DUMMYDISPLAY
@@ -582,8 +582,8 @@ bool _getWeather() {
                             sprintf(timekeeper.weatherBuf, LANG::weatherFmt, desc, tempf, press, hum);
 #        endif
 #    endif
-#    ifdef LAYOUT_F
-                            lfWeatherCode = w.code; // (MB) layout F: weather icon
+#    ifdef LAYOUT_MB
+                            lfWeatherCode = w.code; // (MB) layout MB: weather icon
                             lfWeatherDay = w.isDay;
 #    endif
                             s_weatherRetry = false;

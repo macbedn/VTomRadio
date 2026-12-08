@@ -3,7 +3,7 @@
 #include "vuWidget.h"
 #include "../../core/player.h"
 #include "../../core/fonts.h"
-#include "layoutF.h"
+#include "layoutMB.h"
 #ifdef USE_BLUETOOTH
 #include "../../core/bluetooth.h"
 #endif
@@ -135,8 +135,8 @@ void VuWidget::switchMode(bool bidirectional) {
 
     if (_bidirectional == newMode) { return; }
 
-#ifdef LAYOUT_F
-    // (MB) layout F: different bar width = redraw the strip under the logo (VU and codec)
+#ifdef LAYOUT_MB
+    // (MB) layout MB: different bar width = redraw the strip under the logo (VU and codec)
     _bidirectional = newMode;
     _vuConf = _bidirectional ? _vuConfBidirectional : _vuConfNormal;
     _config.left = _vuConf.left;
@@ -258,7 +258,7 @@ void VuWidget::_draw() {
         if (peakR > 0) peakR = (peakR > peak_decay_step) ? (peakR - peak_decay_step) : 0;
     }
 
-#ifdef LAYOUT_F
+#ifdef LAYOUT_MB
     _drawF(measLpx, measRpx, peakL, peakR);
     return;
 #endif
@@ -578,8 +578,8 @@ void VuWidget::loop() {
     }
 }
 
-#ifdef LAYOUT_F
-// (MB) LAYOUT F: two vertical bars in the left strip. vuConf: width = bar height, height = bar width, space = gap.
+#ifdef LAYOUT_MB
+// (MB) LAYOUT MB: two vertical bars in the left strip. vuConf: width = bar height, height = bar width, space = gap.
 // Draws only the change (rise: VU color, fall: track color), no sprite and no pushing of the whole bar.
 // dir: 0 = whole bar from the bottom, 1 = from the center up, 2 = from the center down (bidirectional mode)
 void VuWidget::_barF(int16_t x, uint16_t v, uint16_t& shown, uint16_t peak, int16_t& shownPeak, uint8_t dir) {
@@ -639,7 +639,7 @@ void VuWidget::_drawF(uint16_t l, uint16_t r, uint16_t pl, uint16_t pr) {
 #endif
 
 void VuWidget::_clear() {
-#ifdef LAYOUT_F
+#ifdef LAYOUT_MB
     dsp.fillRect(_vuConf.left, _vuConf.top, _vuConf.height * 2 + _vuConf.space, _vuConf.width, lfColors.panel);
     _fL = _fR = 0xFFFF;
     return;

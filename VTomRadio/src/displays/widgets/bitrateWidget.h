@@ -22,7 +22,7 @@ class BitrateWidget : public Widget {
     void setInfo(BitrateFormat format, uint16_t bitrate);
     void setBluetoothInfo(const char* codec);
     void refresh();
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
 #        define LF_BR_W 76 // (unused: width counted from the right edge of the VU)
 #        define LF_BR_H 72 // height of the codec and kb/s field (bottom in line with the VU bottom)
     void loop() override;
@@ -46,7 +46,7 @@ class BitrateWidget : public Widget {
 
     void _draw();
     void _clear();
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     uint32_t _fVer = 0;
     int16_t  _fx = -1, _fy = -1; // where the codec field is (depends on the VU width)
     uint8_t  _fSrc = 0xFF;       // sound source on the badge (0 WEB, 1 SD, 2 BT, 3 DLNA)

@@ -269,8 +269,8 @@ void ClockWidget::_drawShortDateSSD1322() {
 }
 #endif
 
-#ifdef LAYOUT_F
-// (MB) LAYOUT F: time without seconds and without a blinking colon (drawn once a minute),
+#ifdef LAYOUT_MB
+// (MB) LAYOUT MB: time without seconds and without a blinking colon (drawn once a minute),
 // large clock-style font, right-aligned.
 const char* ClockWidget::lfDateText() {
     _captureTimeSnapshot();
@@ -330,7 +330,7 @@ void ClockWidget::_printClockF(bool redraw) {
 #endif
 
 void ClockWidget::_printClock(bool redraw) {
-#ifdef LAYOUT_F
+#ifdef LAYOUT_MB
     if (!config.isScreensaver) {
         _printClockF(redraw);
         return;
@@ -689,7 +689,7 @@ void ClockWidget::_reset() {
 }
 
 void ClockWidget::_clear() {
-#ifdef LAYOUT_F
+#ifdef LAYOUT_MB
     if (!config.isScreensaver) {
         if (_fSpr && _fSpr->getBuffer())
             dsp.fillRect(dsp.width() - _clockConf.left - _fSpr->width(), _clockConf.top, _fSpr->width(), _fSpr->height(), config.theme.background);

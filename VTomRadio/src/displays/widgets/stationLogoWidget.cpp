@@ -1,11 +1,11 @@
-// (MB) Current station logo (64x64, 128x128 in layout F) on the player screen.
+// (MB) Current station logo (64x64, 128x128 in layout MB) on the player screen.
 #include "../../core/options.h"
 #if DSP_MODEL != DSP_DUMMY && defined(STATION_LOGO)
 #    include "../display_select.h"
 #    include "stationLogoWidget.h"
 #    include "../../core/config.h"
 #    include "../../core/stationlogo.h"
-#    include "layoutF.h"
+#    include "layoutMB.h"
 
 // Rounded corners like the codec icon frame (bitrateConf: radius 4 px). Corner pixels outside the arc get the background color.
 #    define SLOGO_RADIUS 4
@@ -26,8 +26,8 @@ StationLogoWidget::StationLogoWidget(const ImageWidgetConfig& cfg) : _cfg(cfg) {
     Widget::init({_cfg.left, _cfg.top, 0, WA_LEFT}, 0, config.theme.background);
     _width = _backMove.width = SLOGO_W;
     _buf = (uint16_t*)ps_malloc(SLOGO_BYTES);
-#    ifdef LAYOUT_F
-    _locked = false; // in layout F the logo is always shown, namedays go to the weather row
+#    ifdef LAYOUT_MB
+    _locked = false; // in layout MB the logo is always shown, namedays go to the weather row
     _big = (uint16_t*)ps_malloc(LF_LOGO * LF_LOGO * 2);
 #    else
     _locked = config.store.nameday;
@@ -36,12 +36,12 @@ StationLogoWidget::StationLogoWidget(const ImageWidgetConfig& cfg) : _cfg(cfg) {
 
 StationLogoWidget::~StationLogoWidget() {
     if (_buf) free(_buf);
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     if (_big) free(_big);
 #    endif
 }
 
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
 // (MB) 128x128 logo (SLOGO_W = LF_LOGO) copied to a second buffer with corners rounded in the strip color
 // (the strip color depends on the logo, so the original stays unchanged).
 // (MB) Logo background (e.g. transparent corners of a round logo, turned into the screen background color when downloaded) gets the strip color:
@@ -84,7 +84,7 @@ static void lfFillBackground(uint16_t* px, uint16_t panel) {
 }
 
 static void lfScaleLogo(const uint16_t* src, uint16_t* dst, uint16_t bg) {
-    static_assert(SLOGO_W == LF_LOGO && SLOGO_H == LF_LOGO, "uklad F wymaga logo 128x128");
+    static_assert(SLOGO_W == LF_LOGO && SLOGO_H == LF_LOGO, "uklad MB wymaga logo 128x128");
     memcpy(dst, src, LF_LOGO * LF_LOGO * 2);
     lfFillBackground(dst, bg);
     const int r = 10;
@@ -113,7 +113,7 @@ void StationLogoWidget::_drawPanelF() {
 #    endif
 
 void StationLogoWidget::syncNameday(bool beforeBitrate) {
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     return;
 #    endif
     const bool hide = config.store.nameday;
@@ -127,7 +127,7 @@ void StationLogoWidget::syncNameday(bool beforeBitrate) {
 
 void StationLogoWidget::loop() {
     if (!_active) return;
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     _refresh(false);
     return;
 #    endif
@@ -171,7 +171,7 @@ void StationLogoWidget::_refresh(bool force) {
         _key = key;
         const bool had = _has;
         _has = key && _buf && stationLogo.load(key, _buf);
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
         if (_has) lfColorsFromLogo(_buf, SLOGO_W, SLOGO_H);
         else lfColorsDefault();
         _draw();
@@ -188,7 +188,7 @@ void StationLogoWidget::_draw() {
         _refresh(true); // first draw: load the logo first (_refresh calls _draw)
         return;
     }
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     _drawPanelF();
     return;
 #    endif
@@ -200,7 +200,7 @@ void StationLogoWidget::_draw() {
 }
 
 void StationLogoWidget::_clear() {
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     dsp.fillRect(0, 0, LF_PANEL_W, dsp.height() - 2, config.theme.background); // (MB) bottom 2 px: audio buffer bar
     return;
 #    endif

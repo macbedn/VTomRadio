@@ -1,7 +1,7 @@
 #include "Arduino.h"
-#include "../displays/widgets/layoutF.h"
-#ifdef LAYOUT_F
-#    define LF_WEATHER_OFF (_lfInfo != 0) // (MB) layout F: weather, namedays and date share one row
+#include "../displays/widgets/layoutMB.h"
+#ifdef LAYOUT_MB
+#    define LF_WEATHER_OFF (_lfInfo != 0) // (MB) layout MB: weather, namedays and date share one row
 #else
 #    define LF_WEATHER_OFF false
 #endif
@@ -207,7 +207,7 @@ void Display::_bootScreen() {
 }
 
 void Display::_buildPager() {
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     _meta->init(" ", metaConf, lfColors.vu, config.theme.background); // (MB) station name in the logo color; when scrolling, plain spaces instead of " * "
 #    else
     _meta->init("*", metaConf, config.theme.meta, config.theme.metabg);
@@ -224,7 +224,7 @@ void Display::_buildPager() {
 
     _plbackground = new FillWidget(playlBGConf, config.theme.plcurrentfill);
 
-#    ifndef LAYOUT_F // (MB) layout F: no line under the station name
+#    ifndef LAYOUT_MB // (MB) layout MB: no line under the station name
 #    if DSP_INVERT_TITLE || defined(DSP_OLED)
     _metabackground = new FillWidget(metaBGConf, config.theme.metafill);
 #    else
@@ -266,8 +266,8 @@ void Display::_buildPager() {
     _weather = new ScrollWidget("\007", weatherConf, config.theme.weather, config.theme.background);
 #    endif
 
-#    ifdef LAYOUT_F
-    _chbox = nullptr; // (MB) layout F: the number is on a badge in the left strip (BitrateWidget), the station name starts at the column edge
+#    ifdef LAYOUT_MB
+    _chbox = nullptr; // (MB) layout MB: the number is on a badge in the left strip (BitrateWidget), the station name starts at the column edge
 #    else
     _chbox = new textBoxWidget(chBoxConf, 12, false, config.theme.ch, config.theme.ch_bg, config.theme.ch_border);
     if (_chbox) { _footer->addWidget(_chbox); }
@@ -283,15 +283,15 @@ void Display::_buildPager() {
     if (_title2) { pages[PG_PLAYER]->addWidget(_title2); }
     if (_weather) { pages[PG_PLAYER]->addWidget(_weather); }
 
-#    if defined(LAYOUT_F) && defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
-    s_logowidget = new StationLogoWidget(stationLogoConf); // (MB) layout F: first the left strip with the logo, then what lies on top of it
+#    if defined(LAYOUT_MB) && defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
+    s_logowidget = new StationLogoWidget(stationLogoConf); // (MB) layout MB: first the left strip with the logo, then what lies on top of it
     pages[PG_PLAYER]->addWidget(s_logowidget);
 #    endif
     _bitratewidget = new BitrateWidget(bitrateConf, config.theme.bitrate, config.theme.background);
     _bitratewidget->setActive(true);
     pages[PG_PLAYER]->addWidget(_bitratewidget);
 
-#    if !defined(LAYOUT_F) && defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
+#    if !defined(LAYOUT_MB) && defined(STATION_LOGO) && defined(STATION_LOGO_CONF)
     s_logowidget = new StationLogoWidget(stationLogoConf); // (MB) station logo next to the codec
     pages[PG_PLAYER]->addWidget(s_logowidget);
 #    endif
@@ -302,7 +302,7 @@ void Display::_buildPager() {
     _namedaywidget->setActive(true);
     pages[PG_PLAYER]->addWidget(_namedaywidget);
 #    endif
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     _lfDate = new ScrollWidget(" ", lfDateConf, config.theme.date, config.theme.background); // (MB) data w wierszu informacji
     _lfDate->lock(true);
     pages[PG_PLAYER]->addWidget(_lfDate);
@@ -317,7 +317,7 @@ void Display::_buildPager() {
     pages[PG_SCREENSAVER]->addWidget(_clock);
     pages[PG_PLAYER]->addPage(_footer);
     if (_metabackground) { pages[PG_DIALOG]->addWidget(_metabackground); }
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     _lfDlg = new ScrollWidget("*", lfDlgConf, config.theme.digit, config.theme.background); // (MB) instead of the current station name
     pages[PG_DIALOG]->addWidget(_lfDlg);
 #    else
@@ -401,8 +401,8 @@ void Display::_start() {
     pm.on_display_player();
 } // _start vége
 
-#    ifdef LAYOUT_F
-// (MB) Layout F: one row for weather, namedays and date. Whatever is enabled rotates every LF_INFO_MS (date always).
+#    ifdef LAYOUT_MB
+// (MB) Layout MB: one row for weather, namedays and date. Whatever is enabled rotates every LF_INFO_MS (date always).
 void Display::_lfInfoRow(bool force) {
     static uint32_t lastSwap = 0, lastDate = 0;
     // (MB) weather only once it has been fetched: otherwise its turn is an empty row between the dates
@@ -459,7 +459,7 @@ void Display::_lfWeatherIcon() {
     lfDrawWeatherIcon(LF_WICON_X, LF_INFO_TOP, config.theme.background);
 }
 
-// (MB) Layout F: volume in place of the clock: large number in the clock font and a segment bar in the clock color.
+// (MB) Layout MB: volume in place of the clock: large number in the clock font and a segment bar in the clock color.
 void Display::_lfVolDraw() {
     static LGFX_Sprite* spr = nullptr;
     if (!spr) {
@@ -514,7 +514,7 @@ void Display::_showDialog(const char* title) {
 #    ifdef META_MOVE
     _meta->moveTo(metaMove);
 #    endif
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     if (_lfDlg) {
         _lfDlg->setText(title);
         return;
@@ -525,7 +525,7 @@ void Display::_showDialog(const char* title) {
 } // _showDialog vége
 
 void Display::_refreshThemeColors() {
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     if (_meta) { _meta->setColors(lfColors.vu, config.theme.background); }
 #    else
     if (_meta) { _meta->setColors(config.theme.meta, config.theme.metabg); }
@@ -534,17 +534,17 @@ void Display::_refreshThemeColors() {
     if (_title2) { _title2->setColors(config.theme.title2, config.theme.background); }
     if (_metabackground) { _metabackground->setColors(config.theme.metafill, config.theme.metafill); }
     if (_weather) { _weather->setColors(config.theme.weather, config.theme.background); }
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     if (_lfDate) { _lfDate->setColors(config.theme.date, config.theme.background); }
 #    endif
     if (_nums) { _nums->setColors(config.theme.digit, config.theme.background); }
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     if (_lfDlg) { _lfDlg->setColors(config.theme.digit, config.theme.background); }
 #    endif
     if (_plcurrent) { _plcurrent->setColors(config.theme.plcurrent, config.theme.plheader); }
     if (_plbackground) { _plbackground->setColors(config.theme.plcurrentfill, config.theme.plcurrentfill); }
     if (_ipbox) { _ipbox->setColors(config.theme.ip, config.theme.ip_bg, config.theme.ip_border); }
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     if (_chbox) { _chbox->setColors(lfColors.vu, lfColors.panel, lfColors.panel); }
 #    else
     if (_chbox) { _chbox->setColors(config.theme.ch, config.theme.ch_bg, config.theme.ch_border); }
@@ -566,14 +566,14 @@ void Display::_swichMode(displayMode_e newmode) {
 #    endif
     _mode = newmode;
     dsp.setScrollId(NULL);
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     const bool lfVolWas = _lfVolShown; // (MB) volume was shown in place of the clock (not on a separate screen)
     _lfVolShown = false;
 #    endif
     if (newmode == PLAYER) {
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
         if (prevMode == VOL && lfVolWas) {
-            // (MB) layout F: after the volume only the clock comes back, the rest of the screen was not touched
+            // (MB) layout MB: after the volume only the clock comes back, the rest of the screen was not touched
             dsp.fillRect(LF_COL, LF_VOL_TOP, LF_COLW, LF_VOL_H, config.theme.background);
             _clock->lfRedraw();
             numOfNextStation = 0;
@@ -596,7 +596,7 @@ void Display::_swichMode(displayMode_e newmode) {
         putRequest(DBITRATE);
         config.setDspOn(config.store.dspon, false);
         pm.on_display_player();
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
         _lfInfoRow(true);
         }
 #    endif
@@ -618,8 +618,8 @@ void Display::_swichMode(displayMode_e newmode) {
 #    endif
     }
 
-#    ifdef LAYOUT_F
-    if (newmode == VOL && prevMode == PLAYER) { // (MB) layout F: volume in place of the clock, no screen change
+#    ifdef LAYOUT_MB
+    if (newmode == VOL && prevMode == PLAYER) { // (MB) layout MB: volume in place of the clock, no screen change
         _lfVolShown = true;
         _lfVolDraw();
     } else
@@ -776,7 +776,7 @@ void Display::_drawPlaylist() {
 
 void Display::_drawNextStationNum(uint16_t num) {
     timekeeper.waitAndReturnPlayer(config.store.stationsListReturnTime); // Visszatérési idő a főképernyőre.
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
     if (_lfDlg) _lfDlg->setText(config.stationByNum(num));
     else
 #    endif
@@ -847,8 +847,8 @@ void Display::invalidateThemeWidgets() {
 }
 
 void Display::loop() {
-#    ifdef LAYOUT_F
-    // (MB) layout F: new strip color (different logo) = station name and number badge in the new color
+#    ifdef LAYOUT_MB
+    // (MB) layout MB: new strip color (different logo) = station name and number badge in the new color
     {
         static uint32_t lfSeen = 0;
         if (_playerWidgetsReady && _mode == PLAYER && lfSeen != lfVersion) {
@@ -1021,7 +1021,7 @@ void Display::loop() {
                         if (s_logowidget) s_logowidget->syncNameday(false); // (MB) namedays off: the logo comes back
 #    endif
                         if (_namedaywidget && config.store.nameday) _namedaywidget->draw(true);
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
                         _lfInfoRow(true); // (MB) namedays or weather in the same row
 #    endif
                     }
@@ -1048,11 +1048,11 @@ void Display::loop() {
                         // Clear the old text before unlocking, otherwise the last forecast flashes up until the fresh one arrives.
                         if (config.store.showweather) {
                             _weather->setText(LANG::const_getWeather);
-                            if (timekeeper.weatherBuf) timekeeper.weatherBuf[0] = '\0'; // (MB) layout F skips the weather until the fresh one arrives
+                            if (timekeeper.weatherBuf) timekeeper.weatherBuf[0] = '\0'; // (MB) layout MB skips the weather until the fresh one arrives
                         }
                         _weather->lock(!config.store.showweather || LF_WEATHER_OFF);
                     }
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
                     if (_mode == PLAYER) _lfInfoRow(true);
 #    endif
                     if (!config.store.showweather) {
@@ -1064,7 +1064,7 @@ void Display::loop() {
 
                 case NEWWEATHER:
                     if (_weather && timekeeper.weatherBuf) { _weather->setText(timekeeper.weatherBuf); }
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
                     if (_mode == PLAYER && _lfInfo == 0 && config.store.showweather) _lfWeatherIcon();
 #    endif
                     break;
@@ -1359,7 +1359,7 @@ void Display::_setRSSI(int rssi) {
     _rssi->setText(rssiG);
 }
 
-// (MB) IP field: the address only (in layout F alternating with the network name every 5 s).
+// (MB) IP field: the address only (in layout MB alternating with the network name every 5 s).
 void Display::_setIpText() {
 #    ifndef HIDE_IP
     if (!_ipbox) return;
@@ -1381,20 +1381,20 @@ void Display::_station() {
 void Display::_channel() {
     if (!_chbox) { return; }
     if (config.getMode() == PM_BLUETOOTH) {
-#    ifdef LAYOUT_F
-        _chbox->setText("BT"); // (MB) layout F: narrow badge, the source is shown by the badge above the codec
+#    ifdef LAYOUT_MB
+        _chbox->setText("BT"); // (MB) layout MB: narrow badge, the source is shown by the badge above the codec
 #    else
         _chbox->setText("BT-Input");
 #    endif
     } else if (config.getMode() == PM_SDCARD) {
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
         _chbox->setText(config.lastStation(), "%d"); // (MB)
 #    else
         _chbox->setText(config.lastStation(), "SD:%d");
 #    endif
     } else {
-#    ifdef LAYOUT_F
-        _chbox->setText(config.lastStation(), "%d"); // (MB) layout F: just the number on the badge before the name
+#    ifdef LAYOUT_MB
+        _chbox->setText(config.lastStation(), "%d"); // (MB) layout MB: just the number on the badge before the name
 #    else
         _chbox->setText(config.lastStation(), config.isDlnaMode() ? "DLNA:%d" : "WEB:%d");
 #    endif
@@ -1463,7 +1463,7 @@ void Display::_volume() {
 #    endif
     if (_mode == VOL) {
         timekeeper.waitAndReturnPlayer(2);
-#    ifdef LAYOUT_F
+#    ifdef LAYOUT_MB
         if (_lfVolShown) {
             _lfVolDraw();
             return;

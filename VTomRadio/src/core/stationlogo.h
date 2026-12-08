@@ -6,8 +6,8 @@
 #ifdef STATION_LOGO
 #    include <Arduino.h>
 
-#    ifdef LAYOUT_F
-#        define SLOGO_W 128 // (MB) layout F: 128x128 logo (32 KB per file)
+#    ifdef LAYOUT_MB
+#        define SLOGO_W 128 // (MB) layout MB: 128x128 logo (32 KB per file)
 #        define SLOGO_H 128
 #    else
 #        define SLOGO_W 64

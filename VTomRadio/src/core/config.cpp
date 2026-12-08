@@ -2358,7 +2358,7 @@ void Config::doSleep() {
     }
 #endif
     if (BRIGHTNESS_PIN != 255) { analogWrite(BRIGHTNESS_PIN, 0); }
-    display.deepsleep();
+    display.deepsleep(true); // (MB) wait: the display task sends the command
     uint64_t mask = 0;
 
 #if WAKE_PIN1 >= 0 && WAKE_PIN1 < 64
@@ -2395,7 +2395,7 @@ void Config::doSleepW() {
     digitalWrite(BRIGHTNESS_PIN, LOW);
     gpio_hold_en((gpio_num_t)BRIGHTNESS_PIN);
     gpio_deep_sleep_hold_en();
-    display.deepsleep();
+    display.deepsleep(true); // (MB) wait: the display task sends the command
 
     uint64_t mask = 0;
 

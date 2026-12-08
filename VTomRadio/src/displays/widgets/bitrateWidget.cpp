@@ -348,13 +348,25 @@ void BitrateWidget::_drawSourceF(int16_t w, int16_t h) {
             _spr->drawWideLine(cx + hw, lo, cx, bot, 1.3f, fg);
             break;
         }
-        case 3: { // DLNA: trzy polaczone wezly
-            _spr->drawWideLine(cx, iy + 5, cx - 7, iy + 17, 1.2f, fg);
-            _spr->drawWideLine(cx, iy + 5, cx + 7, iy + 17, 1.2f, fg);
-            _spr->drawWideLine(cx - 7, iy + 17, cx + 7, iy + 17, 1.2f, fg);
-            _spr->fillCircle(cx, iy + 5, 4, fg);
-            _spr->fillCircle(cx - 7, iy + 17, 4, fg);
-            _spr->fillCircle(cx + 7, iy + 17, 4, fg);
+        case 3: { // DLNA: logo DLNA (elipsa z trzema kolkami), obrazek 22x20, krycie 0-F na piksel
+            static const char* const dlnaLogo[20] = {
+                "0000000369BB9730000000", "000006CFFFFFFFFD600000", "0002CFFFFFFE6239FC2000", "003EFFFFFFE40000AFE300",
+                "00677777761000004FFE10", "05555555540000004FFFB0", "4FFFFFFFFFD300009FFFF4", "9FFFE6116EFD4017EFFFF9",
+                "DFFF600005EFFFFFFFFFFD", "FFFF100000267777777777", "FFFF100000155555555555", "DFFF700005EFFFFFFFFFFD",
+                "9FFFE6116EFD4017EFFFF9", "4FFFFFFFFFD300009FFFF4", "05555555540000004FFFB0", "00677777761000004FFE20",
+                "003EFFFFFFE40000AFE300", "0002CFFFFFFE6239FC2000", "000006DFFFFFFFFC600000", "0000000379BB9730000000"};
+            for (int y = 0; y < 20; y++) {
+                for (int x = 0; x < 22; x++) {
+                    const char ch = dlnaLogo[y][x];
+                    const int a = (ch <= '9') ? ch - '0' : ch - 'A' + 10;
+                    if (!a) continue;
+                    // mieszanie koloru znaku z tlem (RGB565)
+                    const int r = (((fg >> 11) & 31) * a + ((bg >> 11) & 31) * (15 - a)) / 15;
+                    const int g = (((fg >> 5) & 63) * a + ((bg >> 5) & 63) * (15 - a)) / 15;
+                    const int b = ((fg & 31) * a + (bg & 31) * (15 - a)) / 15;
+                    _spr->drawPixel(ix + x, iy + 1 + y, (uint16_t)((r << 11) | (g << 5) | b));
+                }
+            }
             break;
         }
         default: { // WEB: globus

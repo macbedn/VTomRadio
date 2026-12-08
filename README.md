@@ -15,6 +15,15 @@
 >
 > Przy każdej dacie wersja (link do tagu): od niej są w programie zmiany z tej i wcześniejszych sekcji.
 >
+> **2026-12-08 · [0.3.6_MB5](https://github.com/macbedn/VTomRadio/releases/tag/v0.3.6_MB5)**
+> - nowy układ ekranu (logo stacji 128×128 w lewym pasie w kolorze logo, pionowy VU-metr, zegar bez sekund)
+>   włącza się teraz przez `#define LAYOUT_MB` w `myoptions.h` (dawniej `LAYOUT_F`), jeden przełącznik
+> - logo stacji działa tylko w tym układzie; bez `LAYOUT_MB` radio działa jak u autora, bez logo (panel WWW chowa też ikonę i przycisk logo)
+>
+>   <img src="images/uklad_mb.png" alt="Nowy układ ekranu (LAYOUT_MB), stacja Bohema Radio" width="480">
+>
+>   *Render ekranu z kodu programu i danych z radia (stacja Bohema Radio).*
+>
 > **2026-12-07 · [0.3.6_MB2](https://github.com/macbedn/VTomRadio/releases/tag/v0.3.6_MB2)**
 > - nowy układ ekranu (`#define LAYOUT_F`): lewy pas w kolorze logo stacji z logo 128×128, pionowym VU-metrem i informacją o kodeku
 > - wiersz informacji: pogoda z ikoną, imieniny i data na zmianę

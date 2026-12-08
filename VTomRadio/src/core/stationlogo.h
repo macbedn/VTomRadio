@@ -66,6 +66,7 @@ class StationLogo {
     // Firmware or file upload: the logo task rests (about 20 s after the last data chunk).
     void holdOff();
     bool held() const;
+    bool started() const { return _begun; } // (MB) false before begin() (e.g. IR wake-up check at boot)
 
     // Loads the logo into a SLOGO_W x SLOGO_H buffer (RGB565): first from PSRAM (downloaded while listening), then from the file. false = no logo.
     bool load(uint32_t key, uint16_t* buf);
@@ -89,6 +90,8 @@ class StationLogo {
     bool saveManual(uint32_t key, const uint8_t* data, size_t len, bool force = false); // RGB565; force: write to flash even during playback
     // (MB) Before a planned restart (firmware/file upload, reboot): the panel logo waiting in PSRAM goes to flash.
     void flushBeforeRestart();
+    // (MB) Before deep sleep, with the sound already muted: everything waiting in RAM goes to flash (favourite logos at most maxMs).
+    void flushBeforeSleep(uint32_t maxMs = 4000);
 
     // For the web panel
     void        writeInfoJson(Print& out); // the playing station and the 20 most listened

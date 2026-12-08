@@ -2361,6 +2361,12 @@ void Config::setDspOn(bool dspon, bool saveval) {
 }
 
 void Config::doSleep() {
+#ifdef STATION_LOGO
+    if (stationLogo.started()) { // (MB) logo data waiting in RAM to flash; the sound is muted first, so the writes cannot be heard
+        player.setVolume(0);
+        stationLogo.flushBeforeSleep();
+    }
+#endif
     if (BRIGHTNESS_PIN != 255) { analogWrite(BRIGHTNESS_PIN, 0); }
     display.deepsleep();
     uint64_t mask = 0;
@@ -2388,6 +2394,12 @@ void Config::doSleep() {
 }
 
 void Config::doSleepW() {
+#ifdef STATION_LOGO
+    if (stationLogo.started()) { // (MB) logo data waiting in RAM to flash; the sound is muted first, so the writes cannot be heard
+        player.setVolume(0);
+        stationLogo.flushBeforeSleep();
+    }
+#endif
     analogWrite(BRIGHTNESS_PIN, 0);
     pinMode(BRIGHTNESS_PIN, OUTPUT);
     digitalWrite(BRIGHTNESS_PIN, LOW);

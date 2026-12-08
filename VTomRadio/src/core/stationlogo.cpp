@@ -2253,6 +2253,34 @@ void StationLogo::flushBeforeRestart() {
     free(img);
 }
 
+// (MB) Before deep sleep (remote/button power-off, sleep timer): waking up is a full restart, so everything that waits
+// in RAM for "radio not playing for 2 min" would be lost. Called only after the sound is muted (no audible stutter).
+// Writes: panel logos, favourite logos from PSRAM (at most maxMs), indexes and URL lists, listening time.
+void StationLogo::flushBeforeSleep(uint32_t maxMs) {
+    if (!_begun) return; // e.g. IR wake-up without the POWER code: sleeping again before begin()
+    const uint32_t t0 = millis();
+    flushBeforeRestart();
+    uint32_t  top[SL_TOP_N];
+    const int nt = _topKeys(top, SL_TOP_N);
+    uint16_t* img = nt ? (uint16_t*)ps_malloc(SLOGO_BYTES) : nullptr;
+    int       nSaved = 0;
+    for (int i = 0; img && i < nt && millis() - t0 < maxMs; i++) {
+        uint8_t src = SLS_NONE;
+        {
+            SlLock l(_mtx);
+            Rec*   r = _find(top[i]);
+            if (!r || r->status != SL_OK || (r->flags & SLF_FILE)) continue;
+            src = r->source;
+        }
+        if (!_cacheGet(top[i], img)) continue;
+        if (_saveFile(top[i], img, false, src, SL_OK)) nSaved++;
+    }
+    free(img);
+    _flushIndex(true);
+    if (_listenDirty) _saveListen();
+    Serial.printf("[LOGO] przed uśpieniem: zapisano %d logo ulubionych, spisy; %lu ms\n", nSaved, (unsigned long)(millis() - t0));
+}
+
 bool StationLogo::saveManual(uint32_t key, const uint8_t* data, size_t len, bool force) {
     if (!key || !data || len != SLOGO_BYTES) return false;
     char path[32];

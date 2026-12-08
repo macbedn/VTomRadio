@@ -463,13 +463,11 @@ void BitrateWidget::_drawF() {
     }
     const int16_t codecBottom = h - bh - (bh ? 2 : 0);
     _spr->drawString(fmt, w / 2, codecBottom);
-    // (MB) number badge under the source badge: same color, size and radius, centered in the free space above the codec.
-    // Up to 5 digits fit (uint16_t). BT: no number, no badge.
+    // (MB) number badge under the source badge: same color, size and radius, at a fixed distance from the source badge
+    // (does not move when the bitrate appears). Up to 5 digits fit (uint16_t). BT: no number, no badge.
     _fNum = lfNumber();
-    const int16_t nbx = 10, nbw = w - 2 * 10, nbh = 32;
-    const int16_t gapTop = nbh, gapBot = codecBottom - _spr->fontHeight();
-    if (_fNum && gapBot - gapTop >= nbh) {
-        const int16_t nby = (gapTop + gapBot - nbh) / 2;
+    const int16_t nbx = 10, nbw = w - 2 * 10, nbh = 32, nby = nbh + 9;
+    if (_fNum) {
         _spr->fillRoundRect(nbx, nby, nbw, nbh, 6, lfColors.track);
         const uint8_t* nf = lfFontBySize(numSz);
         if (nf) _spr->loadFont(nf);

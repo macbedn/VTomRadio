@@ -32,8 +32,3 @@ class TimeKeeper {
 };
 
 extern TimeKeeper timekeeper;
-
-// (MB) Auto time zone: UTC offset (with summer time) from Open-Meteo for the weather coordinates.
-// Setting stored in NVS (Preferences "mb"/"autotz"), not in the author's EEPROM.
-bool mbAutoTz();
-void mbSetAutoTz(bool on);

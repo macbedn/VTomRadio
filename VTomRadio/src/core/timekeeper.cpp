@@ -12,7 +12,6 @@
 #include "../pluginsManager/pluginsManager.h"
 #include "weather_open_meteo.h"
 #include "../displays/widgets/layoutMB.h"
-#include <Preferences.h>
 #if DSP_MODEL == DSP_DUMMY
 #    define DUMMYDISPLAY
 #endif
@@ -33,41 +32,6 @@ static volatile uint32_t s_weatherFailAt = 0;
 static void mbWeatherFailed() {
     s_weatherFailAt = millis();
     s_weatherRetry = true;
-}
-
-// (MB) Auto time zone
-static int8_t          s_autoTz = -1;               // -1 = not read from NVS yet
-static volatile int32_t s_tzPending = INT32_MIN;     // new offset (s) from Open-Meteo, to be saved in timeTask
-bool mbAutoTz() {
-    if (s_autoTz < 0) {
-        Preferences p;
-        p.begin("mb", true);
-        s_autoTz = p.getBool("autotz", false) ? 1 : 0;
-        p.end();
-    }
-    return s_autoTz == 1;
-}
-void mbSetAutoTz(bool on) {
-    if (mbAutoTz() == on) return;
-    s_autoTz = on ? 1 : 0;
-    Preferences p;
-    p.begin("mb", false);
-    p.putBool("autotz", on);
-    p.end();
-    if (on) timekeeper.forceWeather = true; // fetch the time zone right away
-}
-static void mbApplyPendingTz() {
-    const int32_t off = s_tzPending;
-    if (off == INT32_MIN) return;
-    s_tzPending = INT32_MIN;
-    if (!mbAutoTz()) return;
-    const int8_t h = off / 3600, m = (off % 3600) / 60;
-    if (h == config.store.tzHour && m == config.store.tzMin) return;
-    Serial.printf("##AUTOTZ###: UTC offset %ld s -> %d:%02d\n", (long)off, h, abs(m));
-    config.setTimezone(h, m);
-    config.setTimeConf();
-    display.putRequest(CLOCK, 1);
-    netserver.requestOnChange(GETTIMEZONE, 0);
 }
 
 static uint32_t getTimeSyncIntervalMs() {
@@ -228,30 +192,17 @@ bool TimeKeeper::loop0() { // core0 (display)
         _last05s = currentTime;
         pm.on_ticker();
     }
-#if !RTCSUPPORTED
-    // (MB) Clock without RTC: refresh when the second changes in the system clock
-    // (instead of "about every 1000 ms", which gave an accumulating delay).
+    // (MB) Refresh the clock when the second changes in the system clock,
+    // instead of "every ~1000 ms" of this loop (its delays added up and the clock fell behind).
     static time_t _lastSysSec = 0;
     const time_t  sysNow = time(nullptr);
     if (sysNow != _lastSysSec) {
         _lastSysSec = sysNow;
-#    if !defined(DUMMYDISPLAY) && !defined(UPCLOCK_CORE1)
+#if !defined(DUMMYDISPLAY) && !defined(UPCLOCK_CORE1)
         _upClock();
-#    endif
+#endif
     }
     (void)_last1s;
-#else
-    if (currentTime - _last1s >= 1000) { // 1sec
-        _last1s = currentTime;
-
-// #ifndef DUMMYDISPLAY
-#if !defined(DUMMYDISPLAY)
-#    ifndef UPCLOCK_CORE1
-        _upClock();
-#    endif
-#endif
-    }
-#endif
     if (currentTime - _last2s >= 2000) { // 2sec
         _last2s = currentTime;
         _upRSSI();
@@ -391,23 +342,15 @@ void TimeKeeper::_doAfterWait() {
 }
 
 void TimeKeeper::_upClock() {
-#if RTCSUPPORTED
-    if (config.isRTCFound()) {
-        tm currentTime{};
-        rtc.getTime(&currentTime);
-        mktime(&currentTime);
-        network_set_timeinfo(currentTime);
-    }
-#else
-    // (MB) Time from the system clock (crystal, synced by NTP)
-    // instead of adding +1 s, which lost seconds between syncs.
+    // (MB) Take the time from the system clock (crystal, synced by NTP or loaded from the RTC)
+    // instead of adding +1 s, which lost seconds between time syncs. The TZ rule adds the daylight saving.
     tm     currentTime{};
     time_t now = time(nullptr);
     localtime_r(&now, &currentTime);
     if (currentTime.tm_year > 100) {
         network_set_timeinfo(currentTime);
     } else {
-        // System clock not set yet (no NTP): old behaviour
+        // System clock not set yet (no NTP and no RTC): old behaviour
         network_get_timeinfo_snapshot(&currentTime);
         if (currentTime.tm_year > 100 || network.status == SDREADY) {
             currentTime.tm_sec++;
@@ -415,7 +358,6 @@ void TimeKeeper::_upClock() {
             network_set_timeinfo(currentTime);
         }
     }
-#endif
     if (display.ready()) { display.putRequest(CLOCK); }
 }
 
@@ -475,7 +417,6 @@ void TimeKeeper::_upSDPos() {
 void TimeKeeper::timeTask() {
     static uint8_t tsFailCnt = 0;
     config.waitConnection();
-    mbApplyPendingTz(); // (MB)
     config.ensureTimeConf();
     tm prevTime{};
     network_get_timeinfo_snapshot(&prevTime);
@@ -496,7 +437,7 @@ void TimeKeeper::timeTask() {
         }
         network.requestTimeSync();
 #if RTCSUPPORTED
-        if (config.isRTCFound()) { rtc.setTime(&syncedTime); }
+        if (config.isRTCFound()) { rtc.storeEpoch(time(nullptr)); }
 #endif
     } else {
         if (tsFailCnt < 4) {
@@ -510,7 +451,7 @@ void TimeKeeper::timeTask() {
 }
 void TimeKeeper::weatherTask() {
     forceWeather = false;
-    if (!weatherBuf || (!config.store.showweather && !mbAutoTz())) { return; } // (MB) auto time zone: fetches even without weather
+    if (!weatherBuf || !config.store.showweather) { return; }
     _getWeather();
 }
 
@@ -547,20 +488,7 @@ bool _getWeather() {
                     if (rxBuf) {
                         rxBuf[rxLen] = '\0';
                         open_meteo::Reading w;
-                        { // (MB) auto time zone: utc_offset_seconds (timezone=auto), saved in timeTask
-                            const char* js = strchr(rxBuf, '{');
-                            double      off;
-                            if (js && mbAutoTz() && open_meteo::readNumber(js, "utc_offset_seconds", off) && off > -14 * 3600 - 1 && off < 15 * 3600) {
-                                const int32_t o = (int32_t)off;
-                                if (o != config.store.tzHour * 3600 + config.store.tzMin * 60) {
-                                    s_tzPending = o;
-                                    timekeeper.forceTimeSync = true;
-                                }
-                            }
-                        }
-                        if (!config.store.showweather) {
-                            // time zone only: weather is not shown
-                        } else if (open_meteo::parse(rxBuf, w)) {
+                        if (open_meteo::parse(rxBuf, w)) {
                             const int   descIdx = open_meteo::descIndex(w.code);
                             const char* desc = descIdx >= 0 ? LANG::weatherDesc[descIdx] : "?";
                             float       tempf = w.temp;
@@ -610,7 +538,7 @@ bool _getWeather() {
 #    endif
             }
             char httpget[400] = {0};
-            snprintf(httpget, sizeof(httpget), "GET /v1/forecast?latitude=%s&longitude=%s&current=%s%s&timezone=auto HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n", config.store.weatherlat,
+            snprintf(httpget, sizeof(httpget), "GET /v1/forecast?latitude=%s&longitude=%s&current=%s%s HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n", config.store.weatherlat,
                      config.store.weatherlon, open_meteo::CURRENT_FIELDS, units, host);
             client->write(httpget);
 

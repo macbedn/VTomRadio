@@ -2,7 +2,7 @@
 #    define options_h
 #    pragma once
 
-#    define FW_VERSION "0.3.7_MB"
+#    define FW_VERSION "0.3.8_MB"
 
 #    ifndef THEME_CSV_VERSION
 #        define THEME_CSV_VERSION "0.0.4"

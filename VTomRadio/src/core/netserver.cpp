@@ -1447,10 +1447,10 @@ void NetServer::processQueue() {
       {
         const bool monoEnabled = (config.store.clockFontStyle == CLOCKFONT_STYLE_DIGI7) && config.store.clockFontMono;
         sprintf(
-          wsBuf, "{\"tzh\":%d,\"tzm\":%d,\"sntp1\":\"%s\",\"sntp2\":\"%s\",\"timeint\":%d,\"timeintrtc\":%d,\"dateformat\":%d,\"clockfont\":%u,\"clockfontmono\":%d,\"clockampm\":%d,\"autotz\":%d}",
-          config.store.tzHour, config.store.tzMin, config.store.sntp1, config.store.sntp2,
+          wsBuf, "{\"tzrule\":\"%s\",\"sntp1\":\"%s\",\"sntp2\":\"%s\",\"timeint\":%d,\"timeintrtc\":%d,\"dateformat\":%d,\"clockfont\":%u,\"clockfontmono\":%d,\"clockampm\":%d}",
+          config.store.tzRule, config.store.sntp1, config.store.sntp2,
           config.store.timeSyncInterval, config.store.timeSyncIntervalRTC, config.store.dateFormat,
-          static_cast<unsigned int>(config.store.clockFontStyle), monoEnabled, config.store.clockAmPmStyle, mbAutoTz() ? 1 : 0
+          static_cast<unsigned int>(config.store.clockFontStyle), monoEnabled, config.store.clockAmPmStyle
         );
         break;
       }

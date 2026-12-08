@@ -101,7 +101,7 @@ static void lfScaleLogo(const uint16_t* src, uint16_t* dst, uint16_t bg) {
 
 // The whole left strip: background in the logo color + logo. The VU and codec redraw after lfVersion changes.
 void StationLogoWidget::_drawPanelF() {
-    dsp.fillRect(0, 0, LF_PANEL_W, dsp.height(), lfColors.panel);
+    dsp.fillRect(0, 0, LF_PANEL_W, dsp.height() - 2, lfColors.panel); // (MB) bottom 2 px: audio buffer bar
     if (_has && _big) {
         lfScaleLogo(_buf, _big, lfColors.panel);
         dsp.pushImage(_config.left, _config.top, LF_LOGO, LF_LOGO, reinterpret_cast<const lgfx::rgb565_t*>(_big));
@@ -201,7 +201,7 @@ void StationLogoWidget::_draw() {
 
 void StationLogoWidget::_clear() {
 #    ifdef LAYOUT_F
-    dsp.fillRect(0, 0, LF_PANEL_W, dsp.height(), config.theme.background);
+    dsp.fillRect(0, 0, LF_PANEL_W, dsp.height() - 2, config.theme.background); // (MB) bottom 2 px: audio buffer bar
     return;
 #    endif
     dsp.fillRect(_config.left, _config.top, SLOGO_W, SLOGO_H, config.theme.background);

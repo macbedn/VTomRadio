@@ -137,8 +137,8 @@ const FillConfig    updBarConf    PROGMEM = {{40, 120, 0, WA_LEFT}, 400, 32, tru
 #ifdef LAYOUT_F
 #define LF_COL      178
 #define LF_COLW     286
-// audio buffer bar: bottom edge of the right column, under the clock (clock ends at y≈302, volume at 310)
-const FillConfig   heapbarConf    PROGMEM = {{ LF_COL, DSP_HEIGHT-2, 0, WA_LEFT }, LF_COLW, 2, false };
+// audio buffer bar: whole bottom edge of the screen (the left strip ends 2 px higher, so it does not paint over the bar)
+const FillConfig   heapbarConf    PROGMEM = {{ 0, DSP_HEIGHT-2, 0, WA_LEFT }, DSP_WIDTH, 2, false };
 // station name: always font 26, full column width (the station number is on a badge in the left strip);
 // too long: after 5 s slow scrolling, 1 px every 40 ms
 const ScrollConfig metaConf       PROGMEM = {{ LF_COL, 48, 26, WA_LEFT }, 140, false, LF_COLW, 5000, 1, 40 };

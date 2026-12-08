@@ -15,6 +15,11 @@
 >
 > Przy każdej dacie wersja (link do tagu): od niej są w programie zmiany z tej i wcześniejszych sekcji.
 >
+> **2026-12-08 · [0.3.8_MB2](https://github.com/macbedn/VTomRadio/releases/tag/v0.3.8_MB2)**
+> - wyłączenie i włączenie ekranu z panelu WWW albo pilota nie zostawia już czarnego lub białego ekranu
+>   (polecenia usypiania wyświetlacza wysyła tylko wątek ekranu, nie w trakcie przesyłania obrazu)
+> - wyświetlacz bez pinu RST dostaje przy starcie reset programowy: restart radia zawsze przywraca obraz
+>
 > **2026-12-08 · [0.3.6_MB5](https://github.com/macbedn/VTomRadio/releases/tag/v0.3.6_MB5)**
 > - nowy układ ekranu (logo stacji 128×128 w lewym pasie w kolorze logo, pionowy VU-metr, zegar bez sekund)
 >   włącza się teraz przez `#define LAYOUT_MB` w `myoptions.h` (dawniej `LAYOUT_F`), jeden przełącznik

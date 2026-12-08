@@ -26,8 +26,17 @@
 volatile uint32_t g_stallRestarts = 0;
 volatile uint32_t g_stallLastUptimeS = 0;
 
+// (MB) Failed weather fetch: try again after WEATHER_RETRY_MS instead of waiting the full sync interval (default 30 min).
+#define WEATHER_RETRY_MS (2UL * 60UL * 1000UL)
+static volatile bool     s_weatherRetry = false;
+static volatile uint32_t s_weatherFailAt = 0;
+static void mbWeatherFailed() {
+    s_weatherFailAt = millis();
+    s_weatherRetry = true;
+}
+
 // (MB) Auto time zone
-static int8_t           s_autoTz = -1;               // -1 = not read from NVS yet
+static int8_t          s_autoTz = -1;               // -1 = not read from NVS yet
 static volatile int32_t s_tzPending = INT32_MIN;     // new offset (s) from Open-Meteo, to be saved in timeTask
 bool mbAutoTz() {
     if (s_autoTz < 0) {
@@ -318,6 +327,10 @@ bool TimeKeeper::loop1() { // core1 (player)
         lastWeatherTime = currentTime;
         forceWeather = true;
     }
+    if (s_weatherRetry && currentTime - s_weatherFailAt >= WEATHER_RETRY_MS) { // (MB) quick retry after a failure
+        s_weatherRetry = false;
+        forceWeather = true;
+    }
     static uint32_t lastTimeTime = 0;
     if (currentTime - lastTimeTime >= getTimeSyncIntervalMs()) {
         lastTimeTime = currentTime;
@@ -516,6 +529,7 @@ bool _getWeather() {
     weatherClient->onError(
         [](void* arg, AsyncClient* client, int error) {
             Serial.println("##WEATHER###: connection error");
+            mbWeatherFailed();
             weatherClient = NULL;
             delete client;
         },
@@ -572,9 +586,11 @@ bool _getWeather() {
                             lfWeatherCode = w.code; // (MB) layout F: weather icon
                             lfWeatherDay = w.isDay;
 #    endif
+                            s_weatherRetry = false;
                             display.putRequest(NEWWEATHER);
                         } else {
                             Serial.println("##WEATHER###: weather not found !");
+                            mbWeatherFailed();
                         }
                         free(rxBuf);
                         rxBuf = NULL;
@@ -611,6 +627,7 @@ bool _getWeather() {
     config.waitConnection();
     if (!weatherClient->connect(host, 80)) {
         Serial.println("##WEATHER###: connection failed");
+        mbWeatherFailed();
         AsyncClient* client = weatherClient;
         weatherClient = NULL;
         delete client;

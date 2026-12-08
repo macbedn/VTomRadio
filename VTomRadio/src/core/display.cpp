@@ -405,7 +405,8 @@ void Display::_start() {
 // (MB) Layout F: one row for weather, namedays and date. Whatever is enabled rotates every LF_INFO_MS (date always).
 void Display::_lfInfoRow(bool force) {
     static uint32_t lastSwap = 0, lastDate = 0;
-    const bool      w = config.store.showweather;
+    // (MB) weather only once it has been fetched: otherwise its turn is an empty row between the dates
+    const bool      w = config.store.showweather && timekeeper.weatherBuf && timekeeper.weatherBuf[0];
 #        ifdef NAMEDAYS_FILE
     const bool n = config.store.nameday;
 #        else
@@ -1045,7 +1046,10 @@ void Display::loop() {
                 case SHOWWEATHER:
                     if (_weather) {
                         // Clear the old text before unlocking, otherwise the last forecast flashes up until the fresh one arrives.
-                        if (config.store.showweather) { _weather->setText(LANG::const_getWeather); }
+                        if (config.store.showweather) {
+                            _weather->setText(LANG::const_getWeather);
+                            if (timekeeper.weatherBuf) timekeeper.weatherBuf[0] = '\0'; // (MB) layout F skips the weather until the fresh one arrives
+                        }
                         _weather->lock(!config.store.showweather || LF_WEATHER_OFF);
                     }
 #    ifdef LAYOUT_F

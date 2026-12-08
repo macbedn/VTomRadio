@@ -58,6 +58,8 @@ StationLogo stationLogo;
 #    define SL_RETRY_ERRDAYS 1
 #    define SL_MIN_FREE_FS   (256 * 1024)
 #    define SL_SETTLE_MS     15000
+#    define SL_ERR_RETRY_MS  600000 // (MB) network error: search again after 10, 20, 30 min of listening the same station
+#    define SL_ERR_TRIES     3
 #    define SL_BUF_SECONDS   3
 #    define SL_BUF_MAX_PCT   40 // but at most 40% of the buffer (FLAC: 3 s is more than the buffer usually holds)
 #    define SL_MAX_CANDS     10
@@ -1538,24 +1540,27 @@ static bool slFsHasRoom(bool hasFile) {
     return s_fsTotal > s_fsUsed && s_fsTotal - s_fsUsed >= SL_MIN_FREE_FS;
 }
 
-bool StationLogo::_process(uint16_t num, bool force) {
+bool StationLogo::_process(uint16_t num, bool force, bool errRetry) {
     char name[BUFLEN], url[BUFLEN];
+    _res = SLC_LATER; // for the panel: changed below when the search really ran
     if (!stationAt(num, name, sizeof(name), url, sizeof(url))) return false;
     const uint32_t key = keyFor(name);
     char           path[32];
     pathFor(key, path, sizeof(path));
     const uint16_t today = slToday();
     bool           hasFile = false;
+    uint8_t        oldSrc = SLS_NONE;
     {
         SlLock l(_mtx);
         Rec*   r = _find(key);
         hasFile = r && (r->flags & SLF_FILE);
+        if (r) oldSrc = r->source;
         if (r && r->status == SL_MANUAL && !force) return false; // manual: only on an explicit command
         if (!force && r) {
             if (r->status == SL_OK && (hasFile || _urlFor(key, nullptr, 0))) return false; // there is a file or a URL (_quick downloads the image)
             uint16_t age = (today && r->day && today >= r->day) ? today - r->day : 0xFFFF;
             if ((r->status == SL_NOTFOUND || r->status == SL_REJECTED) && age < SL_RETRY_DAYS) return false;
-            if (r->status == SL_ERROR && age < SL_RETRY_ERRDAYS) return false;
+            if (r->status == SL_ERROR && age < SL_RETRY_ERRDAYS && !errRetry) return false; // errRetry: after SL_ERR_RETRY_MS of listening
         }
         if (!r && LittleFS.exists(path)) { // the file exists but the index entry is missing (e.g. after a file system upload)
             hasFile = true;
@@ -1564,6 +1569,17 @@ bool StationLogo::_process(uint16_t num, bool force) {
                 return false;
             }
         }
+    }
+
+    // (MB) "search again" for a station without a logo: first the remembered URL (one download instead of a search;
+    // the search may fail when a database does not answer). A station that has a logo: a real new search.
+    if ((force || errRetry) && !hasFile && !_cacheHas(key) && _urlFor(key, nullptr, 0)) {
+        const int8_t q = _fromUrl(num, name, key, oldSrc);
+        if (q == SLQ_OK) {
+            _res = SLC_FOUND;
+            return true;
+        }
+        if (q == SLQ_LATER) return true;
     }
 
     snprintf(_busy, sizeof(_busy), "%u. %s", num, name);
@@ -1674,6 +1690,7 @@ bool StationLogo::_process(uint16_t num, bool force) {
         Serial.printf("[LOGO] #%u: %s\n", num, saved ? "zapisane na stałe" : "w PSRAM");
         free(img);
         _busy[0] = 0;
+        _res = SLC_FOUND;
         return true;
     }
     free(img);
@@ -1681,6 +1698,7 @@ bool StationLogo::_process(uint16_t num, bool force) {
         // interrupted by an upload: state unchanged, will try later
     } else if (force && hasFile) {
         // "download again" without a better result: the old logo stays
+        _res = SLC_KEPT;
     } else if (tried == 0 && !rbOk) {
         _set(key, SL_ERROR, SLS_NONE, SLR_DOWNLOAD); // the database did not answer: try tomorrow, not in 30 days
     } else if (tried == 0) {
@@ -1690,6 +1708,7 @@ bool StationLogo::_process(uint16_t num, bool force) {
     } else {
         _set(key, SL_REJECTED, SLS_NONE, lastReason);
     }
+    if (_res == SLC_LATER && !slHeld()) _res = SLC_DONE; // result = the station state (not found / error...)
     _busy[0] = 0;
     return true;
 }
@@ -1902,6 +1921,8 @@ void StationLogo::_promoteTop() {
 }
 
 // Station has played for 5 s, the logo has only a URL: one download to PSRAM. true = there was work.
+// (MB) Any state except "manual": after deleting a file of a different size or after a network error the state is
+// "not checked"/"error", but the remembered URL usually still works (e.g. EMAUS waited a whole day before).
 bool StationLogo::_quick(uint16_t num) {
     char name[BUFLEN];
     if (!stationAt(num, name, sizeof(name), nullptr, 0)) return false;
@@ -1910,16 +1931,26 @@ bool StationLogo::_quick(uint16_t num) {
     {
         SlLock l(_mtx);
         Rec*   r = _find(key);
-        if (!r || r->status != SL_OK || (r->flags & SLF_FILE)) return false; // there is a file or the logo still has to be found
+        if (!r || r->status == SL_MANUAL || (r->flags & SLF_FILE)) return false; // there is a file, or the user decides
         src = r->source;
     }
-    if (_cacheHas(key)) return false;
+    if (_cacheHas(key) || !_urlFor(key, nullptr, 0)) return false;
+    return _fromUrl(num, name, key, src) != SLQ_LATER;
+}
+
+// (MB) Logo from the remembered URL to PSRAM (the file is written later, see _promoteTop). Result SLQ_*.
+int8_t StationLogo::_fromUrl(uint16_t num, const char* name, uint32_t key, uint8_t src) {
     char* u = (char*)ps_malloc(sizeof(Url::url));
-    if (!u) return false;
-    if (!_urlFor(key, u, sizeof(Url::url)) || !slAudioCalm(20000, 1)) {
+    if (!u) return SLQ_LATER;
+    if (!_urlFor(key, u, sizeof(Url::url))) {
         free(u);
-        return false;
+        return SLQ_NOURL;
     }
+    if (!slAudioCalm(20000, 1)) {
+        free(u);
+        return SLQ_LATER;
+    }
+    int8_t res = SLQ_NET;
     snprintf(_busy, sizeof(_busy), "%u. %s", num, name);
     SlBufStream  viaW(256 * 1024), direct(SL_MAX_FILE);
     SlBufStream* data = &viaW;
@@ -1933,26 +1964,43 @@ bool StationLogo::_quick(uint16_t num) {
     if (img) reason = slConvert(data->data(), data->length(), config.theme.background, img);
     if (code == 200 && reason == SLR_NONE) {
         _cachePut(key, img);
-        if (_isTop(key) && slFlashOk()) _saveFile(key, img, false, src, SL_OK); // usually the radio is playing: later _promoteTop
+        bool saved = false;
+        if (_isTop(key) && slFlashOk()) saved = _saveFile(key, img, false, src, SL_OK); // usually the radio is playing: later _promoteTop
+        if (!saved) {
+            bool wasOk;
+            {
+                SlLock l(_mtx);
+                Rec*   r = _find(key);
+                wasOk = r && r->status == SL_OK;
+            }
+            if (!wasOk) _set(key, SL_OK, src, SLR_NONE); // e.g. "error" before: now the logo is known again
+        }
         _lastChangedKey = key;
         _version++;
+        res = SLQ_OK;
         Serial.printf("[LOGO] #%u: logo z zapamiętanego adresu\n", num);
-    } else if (code != SL_ERR_HELD && (code == 200 || code <= -400)) {
+    } else if (code == SL_ERR_HELD || (code == 200 && !img)) { // upload in progress or no PSRAM: next time
+        res = SLQ_LATER;
+    } else if (code == 200 || code <= -400) {
         // the URL no longer works (no file, different image): search again after 15 s of playback
         Serial.printf("[LOGO] #%u: zapamiętany adres nie działa (%d, %u), szukam od nowa\n", num, code, reason);
         _dropUrl(key);
         _set(key, SL_NONE, SLS_NONE, SLR_NONE, 0);
+        res = SLQ_BAD;
+    } else {
+        Serial.printf("[LOGO] #%u: zapamiętany adres: błąd sieci (%d)\n", num, code);
     }
     free(img);
     free(u);
     _busy[0] = 0;
-    return true;
+    return res;
 }
 
 void stationLogoTask(void*) { stationLogo._task(); }
 
 void StationLogo::_task() {
     uint16_t seenNum = 0, doneNum = 0, quickNum = 0;
+    uint8_t  errTries = 0; // (MB) repeated searches after a network error, for the current station
     uint32_t seenSince = millis();
     uint32_t listenKey = 0, listenFrom = 0, listenDone = 0, listenTick = 0; // listening time of the current station
     uint32_t seenPl = _plVersion;
@@ -2030,6 +2078,8 @@ void StationLogo::_task() {
             bool     f = _cmdOneForce;
             _cmdOne = 0;
             _process(n, f);
+            _cmdRes = _res; // (MB) for the panel: what came out of "search again"
+            _cmdResN = n;
             continue;
         }
         // current station: 5 s -> logo from the URL to PSRAM, 15 s -> search if missing
@@ -2038,6 +2088,7 @@ void StationLogo::_task() {
             if (n != seenNum) {
                 seenNum = n;
                 seenSince = millis();
+                errTries = 0;
             } else {
                 const uint32_t el = millis() - seenSince;
                 char           name[BUFLEN], url[BUFLEN];
@@ -2047,6 +2098,18 @@ void StationLogo::_task() {
                 } else if (n != doneNum && el > SL_SETTLE_MS) {
                     doneNum = n;
                     if (stationAt(n, name, sizeof(name), url, sizeof(url)) && strcmp(url, config.station.url) == 0) _process(n, false);
+                } else if (n == doneNum && errTries < SL_ERR_TRIES && el > SL_SETTLE_MS + (uint32_t)(errTries + 1) * SL_ERR_RETRY_MS) {
+                    // (MB) the search ended with a network error (the database or the site did not answer): do not wait until tomorrow
+                    errTries++;
+                    if (stationAt(n, name, sizeof(name), url, sizeof(url)) && strcmp(url, config.station.url) == 0) {
+                        uint8_t st;
+                        {
+                            SlLock l(_mtx);
+                            Rec*   r = _find(keyFor(name));
+                            st = r ? r->status : SL_NONE;
+                        }
+                        if (st == SL_ERROR) _process(n, false, true);
+                    }
                 }
             }
         } else {
@@ -2142,6 +2205,7 @@ void StationLogo::onPlaylistChanged() {
 }
 
 void StationLogo::requestOne(uint16_t num, bool force) {
+    _cmdResN = 0;
     _cmdOneForce = force;
     _cmdOne = num;
 }
@@ -2305,7 +2369,7 @@ void StationLogo::writeInfoJson(Print& out) {
                    r ? r->status : 0, r ? r->source : 0, r ? r->reason : 0, (r && (r->flags & SLF_FILE)) ? 1 : 0, r ? r->ver : 0,
                    _cacheHas(key) ? 1 : 0, _urlFor(key, nullptr, 0) ? 1 : 0, (unsigned long)((_listenSecs(key) + 30) / 60));
     };
-    out.print("{\"busy\":");
+    out.printf("{\"cmd\":%u,\"res\":{\"n\":%u,\"r\":%u},\"busy\":", (unsigned)_cmdOne, (unsigned)_cmdResN, (unsigned)_cmdRes);
     slJsonStr(out, _busy);
     out.print(",\"cur\":");
     uint16_t cur = 0;

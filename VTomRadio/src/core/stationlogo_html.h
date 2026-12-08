@@ -86,6 +86,9 @@ station's website and use <b>upload file</b>. The browser resizes it by itself (
 const SRC={1:'from the stream header (icy-logo)',2:'from radio-browser',3:'from radio-browser (by name)',4:'uploaded',5:'from the station website',6:'from laut.fm'};
 const RS={1:'unsupported format',2:'progressive JPG',3:'too small',4:'too elongated',5:'too large',6:'cannot be opened',7:'invisible on the background',8:'a single flat color',9:'download error',10:'no space in the radio',11:'out of RAM'};
 let data=null,sel=null,bg='#000000',timer=null,lastTxt='';
+// (MB) "search again": the panel waits for the result (waitN) and then shows it (note for station noteN)
+const RES={1:'logo found',2:'nothing better found, the old logo stays',3:'the radio could not search now (audio buffer too low or an upload in progress), try again in a minute'};
+let waitN=0,waitAt=0,note='',noteN=0;
 const $=id=>document.getElementById(id);
 if(typeof fwVersion!=='undefined')$('version').innerText=` | v${fwVersion}`;
 fetch('logo.svg').then(r=>r.ok?r.text():'').then(s=>{if(s)$('logo').innerHTML=s;}).catch(()=>{});
@@ -95,7 +98,7 @@ function img(it){return '/logos/img?k='+it.k+'&v='+it.ver+(it.file?'':'m');}
 function stText(it){
  if(it.st==2)return it.file?{t:'uploaded',c:'ok'}:(it.mem?{t:'uploaded, saved to flash when playback stops',c:'ok'}:{t:'no logo (deleted, the radio does not search)',c:'bad'});
  if(has(it))return{t:'logo '+(SRC[it.src]||''),c:'ok'};
- if(it.st==1&&it.url)return{t:'logo will download after 5 s of listening',c:'ok'};
+ if(it.url)return{t:'logo will download after 5 s of listening',c:'ok'};
  if(it.st==3)return{t:'no logo found',c:'bad'};
  if(it.st==4)return{t:'the images found are not usable'+(RS[it.r]?' ('+RS[it.r]+')':''),c:'bad'};
  if(it.st==5)return{t:'error'+(RS[it.r]?': '+RS[it.r]:'')+', will retry later',c:'bad'};
@@ -109,8 +112,12 @@ async function load(){
  try{const r=await fetch('/logos/info',{cache:'no-store'});
   if(r.status==503){$('curSt').textContent='The radio is updating firmware or files, the panel will wait...';timer=setTimeout(load,30000);return;}
   txt=await r.text();data=JSON.parse(txt);}catch(e){$('curSt').textContent='Error reading from the radio';timer=setTimeout(load,60000);return;}
- if(txt!==lastTxt){lastTxt=txt;render();}
- timer=setTimeout(load,data.busy?5000:30000);}
+ let chg=txt!==lastTxt;
+ if(waitN){const r=data.res||{};
+  if(r.n==waitN&&data.cmd!=waitN){noteN=waitN;note=RES[r.r]||'';waitN=0;chg=true;}
+  else if(Date.now()-waitAt>300000){waitN=0;chg=true;}}
+ if(chg){lastTxt=txt;render();}
+ timer=setTimeout(load,waitN?3000:(data.busy?5000:30000));}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
 function shown(){if(sel&&data.cur&&sel==data.cur.n)sel=null;if(sel){const t=data.top.find(x=>x.n==sel);if(t)return t;sel=null;}return data.cur;}
 function render(){
@@ -122,7 +129,10 @@ function render(){
  else{
   $('curImg').innerHTML=has(it)?'<img src="'+img(it)+'">':'none';
   $('curName').textContent=it.n+'. '+it.name;
-  const st=stText(it);let t=st.t;if(data.busy&&data.busy.startsWith(it.n+'. '))t='the radio is searching for a logo now...';
+  const st=stText(it);let t=st.t;
+  if(noteN==it.n&&note)t=note;
+  if(waitN==it.n)t='waiting for the radio...';
+  if(data.busy&&data.busy.startsWith(it.n+'. '))t='the radio is searching for a logo now...';
   $('curSt').textContent=t+(it.min?' · listened '+it.min+' min':'');$('curSt').className='st '+st.c;
   $('del').classList.toggle('hidden',it.st==2&&!it.file);}
  const rows=[];
@@ -131,8 +141,13 @@ function render(){
  $('list').innerHTML=rows.length?rows.join(''):'<div class="hint" style="margin:12px">No data yet: a station appears here after 2 min of listening.</div>';}
 $('list').addEventListener('click',e=>{const r=e.target.closest('.row');if(!r)return;sel=+r.dataset.n;render();window.scrollTo({top:0,behavior:'smooth'});});
 $('backA').onclick=()=>{sel=null;render();};
-$('again').onclick=async()=>{const it=shown();if(!it)return;await post({a:'one',n:it.n});setTimeout(load,1500);};
-$('del').onclick=async()=>{const it=shown();if(!it)return;if(!confirm('Delete the logo of '+it.name+'? The radio will not search for it (unless you click search again).'))return;await post({a:'del',k:it.k});load();};
+$('again').onclick=async()=>{const it=shown();if(!it)return;note='';noteN=0;
+ let ok=false;try{ok=await post({a:'one',n:it.n});}catch(e){}
+ if(!ok){$('curSt').textContent='The radio did not accept the command (busy with an upload?), try again in a moment';$('curSt').className='st bad';return;}
+ waitN=it.n;waitAt=Date.now();render();setTimeout(load,1500);};
+$('del').onclick=async()=>{const it=shown();if(!it)return;if(!confirm('Delete the logo of '+it.name+'? The radio will not search for it (unless you click search again).'))return;note='';noteN=0;let ok=false;try{ok=await post({a:'del',k:it.k});}catch(e){}
+ if(!ok){$('curSt').textContent='The radio did not accept the command (busy with an upload?), try again in a moment';$('curSt').className='st bad';return;}
+ load();};
 $('up').onclick=()=>{if(!shown())return;$('file').value='';$('file').click();};
 $('done').onclick=()=>{window.location.href='/';};
 $('file').onchange=async()=>{const f=$('file').files[0];const it=shown();if(!f||!it)return;const upKey=it.k;

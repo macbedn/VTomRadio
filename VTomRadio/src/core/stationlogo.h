@@ -45,6 +45,11 @@ enum slReason_e : uint8_t {
     SLR_MEMORY = 11      // no RAM
 };
 
+// (MB) Download from the remembered logo URL (_fromUrl)
+enum slQuick_e : int8_t { SLQ_OK = 1, SLQ_NOURL = 0, SLQ_LATER = -1, SLQ_BAD = -2, SLQ_NET = -3 };
+// (MB) Result of "search again" for the panel (/logos/info "res")
+enum slCmdRes_e : uint8_t { SLC_NONE = 0, SLC_FOUND = 1, SLC_KEPT = 2, SLC_LATER = 3, SLC_DONE = 4 };
+
 class StationLogo {
   public:
     void begin();
@@ -92,7 +97,8 @@ class StationLogo {
   private:
     friend void stationLogoTask(void*);
     void _task();
-    bool _process(uint16_t num, bool force); // logo search for a station; true = there was work (network/write)
+    bool _process(uint16_t num, bool force, bool errRetry = false); // logo search for a station; true = there was work (network/write)
+    uint8_t _res = SLC_NONE; // result of the last _process (SLC_*)
 
     struct Rec {
         uint32_t key;
@@ -172,6 +178,7 @@ class StationLogo {
     uint16_t _nFiles = 0, _nManual = 0, _nClean = 0, _nWait = 0;
     void _promoteTop();               // favourite stations: writes the logo from PSRAM permanently (one per call)
     bool _quick(uint16_t num);        // station has played for 5 s: logo from the remembered URL to PSRAM
+    int8_t _fromUrl(uint16_t num, const char* name, uint32_t key, uint8_t src); // one download from the remembered URL (SLQ_*)
 
     // station list in PSRAM: for station i: _plData + _plIdx[i] = "name\0url\0"
     char*     _plData = nullptr;
@@ -206,6 +213,8 @@ class StationLogo {
     // polecenia
     volatile uint16_t _cmdOne = 0;
     volatile bool     _cmdOneForce = false;
+    volatile uint16_t _cmdResN = 0;   // (MB) station of the last finished panel command
+    volatile uint8_t  _cmdRes = SLC_NONE;
     bool              _dirty = false;    // index changed, waiting for a bulk write
     uint32_t          _dirtyAt = 0;
 

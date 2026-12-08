@@ -159,6 +159,7 @@ class StationLogo {
     void     _addListen(uint32_t key, uint32_t secs, bool rtc = true); // rtc: also to RTC memory (survives a restart)
     uint32_t _listenSecs(uint32_t key); // suma z ostatnich 30 dni
     int      _topKeys(uint32_t* out, int maxN); // most listened stations from the playlist, from the top
+    int      _topListenKeys(uint32_t* out, int maxN); // (MB) most listened by listening time alone (cleanup)
     bool     _isTop(uint32_t key);
 
     // Logos in PSRAM (downloaded while listening), the least recently used drops out first

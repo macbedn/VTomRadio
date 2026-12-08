@@ -739,6 +739,31 @@ int StationLogo::_topKeys(uint32_t* out, int maxN) {
     return n;
 }
 
+// (MB) Most listened stations from the listening time alone (also stations that are not on the playlist now,
+// e.g. after loading another playlist for a while). For the cleanup only.
+int StationLogo::_topListenKeys(uint32_t* out, int maxN) {
+    SlLock   l(_mtx);
+    uint32_t sc[SL_KEEP_N];
+    int      n = 0;
+    if (maxN > SL_KEEP_N) maxN = SL_KEEP_N;
+    const uint16_t today = slToday();
+    for (uint16_t i = 0; i < _listenCount; i++) {
+        const uint32_t v = _sum(_listen[i], today);
+        if (!v) continue;
+        int pos = n;
+        while (pos > 0 && sc[pos - 1] < v) pos--;
+        if (pos >= maxN) continue;
+        if (n < maxN) n++;
+        for (int j = n - 1; j > pos; j--) {
+            out[j] = out[j - 1];
+            sc[j] = sc[j - 1];
+        }
+        out[pos] = _listen[i].key;
+        sc[pos] = v;
+    }
+    return n;
+}
+
 bool StationLogo::_isTop(uint32_t key) {
     uint32_t t[SL_TOP_N];
     int      n = _topKeys(t, SL_TOP_N);
@@ -872,6 +897,45 @@ static String slResolve(const String& base, const String& loc) {
 // Result: HTTP code 200 or a negative error. -1000 = too large, -1001 = other content type (stream, page instead of an image),
 // SL_ERR_HELD = interrupted by an upload. html: the beginning of the response is enough (home page), finalUrl: URL after redirects.
 #    define SL_ERR_HELD -6
+// (MB) Response body with time limits. HTTPClient::writeToStream waits forever when the server keeps the connection
+// open and sends nothing (seen 2026-12-08: a shoutcast FLAC server stopped the logo task for good).
+// The request goes as HTTP/1.0 (useHTTP10), so the body is never chunked: plain bytes until the length or the end.
+#    define SL_READ_IDLE_MS  8000  // no data for this long: give up
+#    define SL_READ_TOTAL_MS 30000 // whole body at most this long
+static int slReadBody(HTTPClient& http, SlBufStream& out) {
+    NetworkClient* s = http.getStreamPtr();
+    if (!s) return -3;
+    int            left = http.getSize(); // -1 = unknown: until the server closes the connection
+    uint8_t        buf[1024];
+    const uint32_t t0 = millis();
+    uint32_t       last = t0;
+    int            total = 0;
+    while (left != 0) {
+        const int av = s->available();
+        if (av > 0) {
+            int n = av < (int)sizeof(buf) ? av : (int)sizeof(buf);
+            if (left > 0 && n > left) n = left;
+            n = s->read(buf, n);
+            if (n > 0) {
+                if (out.write(buf, n) != (size_t)n) return total; // limit (overflow) or upload (aborted): caller checks
+                total += n;
+                if (left > 0) left -= n;
+                last = millis();
+                continue;
+            }
+        } else if (!s->connected()) {
+            break;
+        }
+        const uint32_t now = millis();
+        if (now - last > SL_READ_IDLE_MS || now - t0 > SL_READ_TOTAL_MS) {
+            Serial.printf("[LOGO]   przerwane: %s (%d B)\n", now - last > SL_READ_IDLE_MS ? "brak danych 8 s" : "ponad 30 s", total);
+            return HTTPC_ERROR_READ_TIMEOUT;
+        }
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+    return total;
+}
+
 static int slHttpGet(const String& url0, SlBufStream& out, bool html = false, String* finalUrl = nullptr) {
     String url = url0;
     for (int hop = 0; hop < 5; hop++) {
@@ -889,6 +953,7 @@ static int slHttpGet(const String& url0, SlBufStream& out, bool html = false, St
         http.setConnectTimeout(6000);
         http.setUserAgent(SL_UA);
         http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+        http.useHTTP10(true); // (MB) no chunked body: slReadBody reads plain bytes
         const char* hk[] = {"Location", "Content-Type"};
         http.collectHeaders(hk, 2);
         bool began = https ? http.begin(sec, url) : http.begin(plain, url);
@@ -913,7 +978,7 @@ static int slHttpGet(const String& url0, SlBufStream& out, bool html = false, St
                 http.end();
                 return -1001;
             }
-            int w = http.writeToStream(&out); // stops after SL_HTML_MAX, the beginning of the page is enough
+            int w = slReadBody(http, out); // stops after SL_HTML_MAX, the beginning of the page is enough
             http.end();
             if (out.aborted()) return SL_ERR_HELD;
             if (out.length() == 0) return w < 0 ? w : -3;
@@ -932,7 +997,7 @@ static int slHttpGet(const String& url0, SlBufStream& out, bool html = false, St
             http.end();
             return -1000;
         }
-        int w = http.writeToStream(&out);
+        int w = slReadBody(http, out);
         http.end();
         if (out.aborted()) return SL_ERR_HELD;
         if (out.overflow()) return -1000;
@@ -1804,7 +1869,7 @@ bool StationLogo::_makeRoom(uint32_t forKey) {
 // A station without a remembered URL (files from old versions) gets the "not checked" state: the radio searches when listening.
 bool StationLogo::_cleanOne() {
     uint32_t  keep[SL_KEEP_N];
-    const int nk = _topKeys(keep, SL_KEEP_N);
+    const int nk = _topListenKeys(keep, SL_KEEP_N); // (MB) not _topKeys: a playlist swap must not delete the favourites' logos
     uint32_t  cur = 0, victim = 0;
     {
         char nm[BUFLEN];
@@ -1847,8 +1912,9 @@ bool StationLogo::_cleanOne() {
 }
 
 void StationLogo::_countFiles() {
-    uint32_t  keep[SL_KEEP_N];
+    uint32_t  keep[SL_KEEP_N], keepL[SL_KEEP_N];
     const int nk = _topKeys(keep, SL_KEEP_N);
+    const int nl = _topListenKeys(keepL, SL_KEEP_N); // (MB) as in _cleanOne: listening time, not the playlist
     SlLock    l(_mtx);
     uint16_t  nf = 0, nm = 0, nc = 0, nw = 0;
     for (int j = 0; j < nk && j < SL_TOP_N; j++) { // favourites with the logo only in PSRAM: waiting to be written
@@ -1864,7 +1930,7 @@ void StationLogo::_countFiles() {
             continue;
         }
         bool k = false;
-        for (int j = 0; j < nk && !k; j++) k = keep[j] == r.key;
+        for (int j = 0; j < nl && !k; j++) k = keepL[j] == r.key;
         if (!k) nc++;
     }
     _nFiles = nf;

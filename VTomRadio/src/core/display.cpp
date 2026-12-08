@@ -846,6 +846,16 @@ void Display::invalidateThemeWidgets() {
     if (_btwidget) { _btwidget->invalidate(); }
 }
 
+void Display::_redrawScreen() {
+#    if LVGL_UI_AVAILABLE
+    if (lvgl_ui::active()) {
+        lvgl_ui::refresh();
+        return;
+    }
+#    endif
+    _pager->redraw();
+}
+
 void Display::loop() {
 #    ifdef LAYOUT_MB
     // (MB) layout MB: new strip color (different logo) = station name and number badge in the new color
@@ -1070,6 +1080,7 @@ void Display::loop() {
                     break;
 
                 case INVALIDATETHEMEWIDGETS: invalidateThemeWidgets(); break;
+                case REDRAWSCREEN: _redrawScreen(); break;
 
                 // (MB) update screen
                 case UPDPROGRESS: _updProgress(request.payload); break;

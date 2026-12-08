@@ -112,6 +112,7 @@ class Display {
     void    _refreshThemeColors();
     void    _bufWarning();  // (MB) sygnalizator niskiego bufora audio
     BufWarnWidget* _bufwarn = nullptr;  // (MB)
+    void    _redrawScreen();
     // (MB) update screen with a progress bar
     Page*          _updPage = nullptr;
     textBoxWidget *_updTitle = nullptr, *_updWhat = nullptr, *_updPct = nullptr, *_updWarn = nullptr;
